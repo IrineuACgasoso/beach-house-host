@@ -1,0 +1,122 @@
+# Casa 210 — Plano de refatoração e evolução
+
+> Objetivo: transformar o site em um **app de aluguel de temporada de verdade** — o hóspede precisa
+> entender *quanto custa*, *se cabe*, *onde dorme*, *quais são as regras* e *como reservar com confiança*,
+> e o anfitrião precisa receber pedidos limpos, sem risco de spam ou vazamento de dados.
+
+Legenda: ✅ feito · 🔄 em andamento · ⬜ a fazer · 🙋 depende de informação sua
+
+---
+
+## Diagnóstico (dezembro/2026)
+
+### O que falta para "ter cara de app de aluguel"
+| Lacuna | Por que importa |
+|---|---|
+| **Sem preço** (diária, temporada, limpeza, total) | É a primeira pergunta de qualquer hóspede. Sem isso, o calendário é só um formulário de contato. |
+| **Sem número de hóspedes** | Não há como validar capacidade nem calcular preço por pessoa. |
+| **Sem mínimo de noites / horários de check-in e check-out** | Pedidos chegam fora das regras e geram retrabalho no WhatsApp. |
+| **Sem "Onde você vai dormir"** (camas por quarto) | Famílias decidem pela distribuição de camas. |
+| **Sem mapa / localização visual** | "100 m da praia" precisa ser visto. |
+| **Sem avaliações, anfitrião e FAQ** | Prova social e confiança — o que fecha a reserva. |
+| **Sem barra de reserva fixa no celular** | Padrão de todo app de aluguel; hoje o CTA some ao rolar. |
+| **Sem política de cancelamento / sinal** | Expectativa clara antes do pedido. |
+
+### Problemas técnicos encontrados
+| Severidade | Problema |
+|---|---|
+| 🔴 Privacidade | O navegador lê o Google Agenda direto com `VITE_GOOGLE_API_KEY`. Para isso a agenda precisa estar pública — e os eventos contêm **nome, telefone e e-mail dos hóspedes** (`description` do evento). Dependendo do compartilhamento, qualquer pessoa consegue ler esses dados. |
+| 🔴 Segurança | `/api/reservar` aceita qualquer POST sem validação: qualquer um pode **bloquear o calendário inteiro** com pedidos falsos, datas passadas ou invertidas, ou por cima de reservas existentes. |
+| 🔴 Segurança | O e-mail interpola `nome`/`observacoes` sem escapar HTML (injeção de HTML no e-mail do anfitrião). |
+| 🟠 Bug | Se o e-mail falha **depois** do evento ser criado, a API responde erro → o hóspede tenta de novo → pedido duplicado. |
+| 🟠 Bug | Datas enviadas como `Date` → `toISOString()` no servidor: em fusos à frente de UTC a reserva cai **um dia antes**. |
+| 🟠 Bug | Não é possível fazer check-out no dia em que outra reserva faz check-in (deveria poder — é o "dia de virada"). |
+| 🟠 UX | Se a agenda falha ao carregar, o calendário mostra **tudo livre** silenciosamente. |
+| 🟡 Performance | 17 MB de imagens (PNGs de até 2 MB) sem versões responsivas/WebP. |
+| 🟡 SEO | Sem Open Graph (preview feio no WhatsApp), sem Schema.org, sem sitemap. |
+| 🟡 Código | `tailwind.config.js` e `postcss.config.js` não são usados (Tailwind v4 via plugin do Vite); sem testes; sem CI; sem `.env.example`; regras de data duplicadas entre front e back. |
+
+---
+
+## Etapas
+
+### ✅ Etapa 0 — Redesign visual
+Hero, navbar, galeria em mosaico + lightbox, seções, calendário e rodapé modernizados na paleta da casa.
+
+### ✅ Etapa 1 — Fundação da reserva (segurança, privacidade e confiabilidade)
+O núcleo do produto é o pedido de reserva; tudo o que vem depois depende dele ser confiável.
+- [x] `GET /api/disponibilidade`: o servidor lê a agenda com a service account e devolve **só as datas ocupadas** (sem nomes/contatos), com cache na CDN. Remove a chave de API do front.
+- [x] Lógica de datas compartilhada entre front e back (`shared/`) — uma única fonte da verdade.
+- [x] `/api/reservar`: validação completa (campos, formatos, datas futuras, check-out > check-in, limite de noites), **checagem de conflito** com a agenda antes de inserir (409), honeypot anti-bot, escape de HTML no e-mail.
+- [x] Falha no e-mail não derruba o pedido (evento já criado = sucesso).
+- [x] Datas trafegam como `AAAA-MM-DD` (fim do bug de fuso).
+- [x] Evento criado como **solicitação pendente** (⏳, amarelo) para o anfitrião distinguir de reservas confirmadas.
+- [x] Check-out permitido no dia de check-in de outra reserva.
+- [x] Calendário com estado de erro + "tentar novamente"; erros do formulário inline (sem `alert`); conflito recarrega a disponibilidade.
+- [x] Testes automáticos (`npm test`) para as regras de data e validação.
+
+**Ação sua após o deploy:** ver "Checklist de deploy da Etapa 1" no fim do arquivo.
+
+### ⬜ Etapa 2 — Configuração da casa + widget de reserva de verdade 🙋
+- [ ] `src/config/casa.js`: fonte única com capacidade, horários, mínimo de noites, preços por temporada (alta/baixa/feriados), taxa de limpeza, hóspedes extras.
+- [ ] Widget estilo app: **"R$ X / noite"**, datas, **seletor de hóspedes** (adultos/crianças/bebês), **resumo de valores** (diárias × noites, limpeza, total), aviso de mínimo de noites por temporada.
+- [ ] Preço por noite exibido nos próprios dias do calendário (opcional).
+- [ ] **Barra fixa no celular** com preço + "Reservar".
+- [ ] Validação de preço/mínimo/capacidade também no servidor.
+- [ ] Mensagem do WhatsApp pré-preenchida com datas, hóspedes e valor.
+
+### ⬜ Etapa 3 — Conteúdo que vende 🙋
+- [ ] "Onde você vai dormir": cartões por quarto com foto e camas.
+- [ ] Comodidades agrupadas (cozinha, lazer, conforto, segurança) + modal "Mostrar todas".
+- [ ] Bloco "Bom saber": check-in/out, regras, política de cancelamento, sinal.
+- [ ] Mapa (embed leve, carregado só ao entrar na tela) + distâncias (praia, mercado, Galés).
+- [ ] Seção do anfitrião (foto, tempo de resposta, idiomas).
+- [ ] Avaliações reais (importadas do Airbnb/Google ou coletadas por e-mail) — **nunca inventadas**.
+- [ ] FAQ (pet, berço, roupa de cama, estacionamento, Wi-Fi…).
+
+### ⬜ Etapa 4 — Formulário e pós-reserva
+- [ ] Máscara e validação de telefone/e-mail em tempo real; componente de toast.
+- [ ] Consentimento LGPD + link de política de privacidade.
+- [ ] Proteção anti-bot forte (Cloudflare Turnstile) + rate limit.
+- [ ] E-mail de confirmação para o hóspede (requer domínio verificado no Resend 🙋).
+- [ ] Tela de sucesso com resumo, próximos passos e "Adicionar à minha agenda" (.ics).
+- [ ] Link "confirmar / recusar" no e-mail do anfitrião que atualiza o evento.
+
+### ⬜ Etapa 5 — Performance e SEO
+- [ ] Imagens em WebP/AVIF com tamanhos responsivos (`srcset`), lazy-load e placeholder borrado.
+- [ ] Open Graph + Twitter cards (preview bonito no WhatsApp), favicon/manifest.
+- [ ] Schema.org `VacationRental`, `sitemap.xml`, `robots.txt`.
+- [ ] Meta: Lighthouse ≥ 90 em todas as categorias no celular.
+- [ ] Analytics (Vercel Analytics) + evento de conversão no envio do pedido.
+
+### ⬜ Etapa 6 — Qualidade de código e DX
+- [ ] Remover configs mortas (`tailwind.config.js`, `postcss.config.js`, `autoprefixer`).
+- [ ] Organização por domínio (`features/reserva`, `features/galeria`…), componentes de UI base (Botão, Card, Campo).
+- [ ] GitHub Actions: lint + testes + build em cada push/PR.
+- [ ] `.env.example`, README atualizado com screenshots e arquitetura.
+
+### ⬜ Etapa 7 — Opcionais
+- [ ] Inglês/espanhol (muitos turistas argentinos em Maragogi).
+- [ ] Preços editáveis sem deploy (Google Sheets ou Vercel Edge Config).
+- [ ] Pagamento de sinal via Pix (Mercado Pago) com confirmação automática.
+
+---
+
+## 🙋 Informações que preciso de você (para as Etapas 2 e 3)
+1. Diária na baixa e na alta temporada; quais períodos são alta (réveillon, carnaval, julho…)?
+2. Taxa de limpeza? Cobra por hóspede extra acima de algum número?
+3. Mínimo de noites (geral e em feriados).
+4. Horários de check-in e check-out.
+5. Distribuição de camas por quarto (casal, solteiro, beliche, sofá-cama).
+6. Política de cancelamento e de sinal (ex.: 50% na reserva).
+7. Avaliações reais que você já tem (Airbnb, Booking, Google, prints de WhatsApp com autorização).
+8. Endereço/ponto no mapa que pode ser exibido publicamente (pode ser aproximado).
+9. Nome e foto do anfitrião para a seção "Seu anfitrião".
+
+---
+
+## Checklist de deploy da Etapa 1
+1. Na Vercel, adicione a variável **`GOOGLE_CALENDAR_ID`** (mesmo valor de `VITE_GOOGLE_CALENDAR_ID`). A API ainda aceita o nome antigo como alternativa, mas o prefixo `VITE_` é para variáveis do navegador.
+2. `VITE_GOOGLE_API_KEY` deixa de ser usada — pode remover da Vercel e **revogar a chave** no Google Cloud.
+3. No Google Agenda, em *Configurações da agenda → Permissões de acesso*, **desmarque "Disponibilizar publicamente"**. A service account continua com acesso (ela já precisa dele para criar eventos).
+4. Novos pedidos chegam como **"⏳ Solicitação: Nome"** em amarelo. Ao confirmar, renomeie/mude a cor; ao recusar, apague o evento para liberar as datas.

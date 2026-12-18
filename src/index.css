@@ -1,24 +1,26 @@
 /* src/index.css */
 @import "tailwindcss";
 
-/* 1. O TRUQUE VISUAL: Declarando no :root padrão do CSS.
-   Aqui o VS Code VAI exibir os quadradinhos coloridos para você clicar e mudar! 🎨 */
+/* 1. PALETA DA CASA 210 — declarada no :root para o VS Code mostrar os quadradinhos de cor. 🎨 */
 :root {
   --raw-verde-casa: #2C4C3B;
+  --raw-verde-escuro: #1F3729;
   --raw-onda-casa: #4A9087;
   --raw-azul-calendar: #7AC5FF;
   --raw-areia-casa: #C69C6D;
+  --raw-areia-escura: #9A7346;
   --raw-areia-bg: #fff2e4;
   --raw-verde-claro: #EAF0EB;
   --raw-areia-clara: #FCFAF6;
   --raw-onda-clara: #E3EFEF;
 }
 
-/* 2. O LINK DO TAILWIND: O @theme apenas puxa os valores lá de cima.
-   Dessa forma você mantém as classes (ex: text-verde-casa) funcionando perfeitamente. */
+/* 2. TOKENS DO TAILWIND — cores, fontes, sombras e animações. */
 @theme {
   --color-verde-casa: var(--raw-verde-casa);
+  --color-verde-escuro: var(--raw-verde-escuro);
   --color-areia-casa: var(--raw-areia-casa);
+  --color-areia-escura: var(--raw-areia-escura);
   --color-onda-casa: var(--raw-onda-casa);
 
   --color-verde-claro: var(--raw-verde-claro);
@@ -27,6 +29,76 @@
 
   --color-areia-bg: var(--raw-areia-bg);
 
-  --color-azul-calendar: var(--raw-azul-calendar)
+  --color-azul-calendar: var(--raw-azul-calendar);
 
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+
+  --shadow-suave: 0 1px 2px rgb(44 76 59 / 0.04), 0 12px 32px -12px rgb(44 76 59 / 0.14);
+  --shadow-elevada: 0 2px 6px rgb(44 76 59 / 0.05), 0 32px 64px -24px rgb(44 76 59 / 0.30);
+
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.35s ease both;
+  --animate-scale-in: scale-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-ken-burns: ken-burns 18s ease-out both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes ken-burns {
+    from { transform: scale(1.12); }
+    to   { transform: scale(1); }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+  }
+
+  body {
+    @apply bg-areia-bg font-sans text-slate-700 antialiased;
+  }
+
+  /* Fraunces usa algarismos "old-style" por padrão; forçamos os alinhados (210, não 2IO). */
+  .font-display,
+  .react-calendar__navigation__label {
+    font-variant-numeric: lining-nums;
+  }
+
+  ::selection {
+    background: var(--raw-onda-casa);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--raw-onda-casa);
+    outline-offset: 3px;
+  }
+}
+
+/* Esconde a barra de rolagem dos carrosséis horizontais (galeria mobile, miniaturas). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

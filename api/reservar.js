@@ -1,90 +1,129 @@
 // api/reservar.js
-import * as dotenv from 'dotenv';
-import { google } from 'googleapis';
-import { gerarTemplateEmailReserva } from '../src/utils/templateEmail.js';
+// POST { nome, email, telefone, observacoes, dataInicio: 'AAAA-MM-DD', dataFim: 'AAAA-MM-DD', website }
+//
+// 1. Valida tudo no servidor (o front nunca é confiável).
+// 2. Confere na agenda se as noites continuam livres (409 se não).
+// 3. Cria o evento como SOLICITAÇÃO pendente.
+// 4. Notifica o anfitrião por e-mail — se o e-mail falhar, o pedido continua válido.
+import { credenciaisGooglePresentes, listarEventos, inserirEvento } from './_lib/google.js';
+import { gerarTemplateEmailReserva } from './_lib/templateEmail.js';
+import { hojeIso, contarNoites, eventosParaDatasOcupadas, intervaloConflita, isoParaBrasileiro } from '../shared/datas.js';
+import { validarPedidoReserva } from '../shared/validacao.js';
 
-dotenv.config();
+const COR_PENDENTE = '5'; // "Banana" (amarelo) no Google Agenda
 
-// 💡 Removemos o "new Resend()" daqui de cima.
+function lerCorpo(req) {
+  if (typeof req.body === 'string') {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return null;
+    }
+  }
+  return req.body ?? null;
+}
+
+/** Número com código do país, para o link do WhatsApp do hóspede. */
+function linkWhatsApp(digitos) {
+  const comPais = digitos.length <= 11 ? `55${digitos}` : digitos;
+  return `https://wa.me/${comPais}`;
+}
+
+async function notificarAnfitriao(dados) {
+  const { RESEND_API_KEY, RESEND_TO_EMAIL } = process.env;
+  if (!RESEND_API_KEY || !RESEND_TO_EMAIL) {
+    console.warn('⚠️ RESEND_API_KEY/RESEND_TO_EMAIL ausentes: e-mail de notificação não enviado.');
+    return;
+  }
+
+  const resposta = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: 'Casa 210 <onboarding@resend.dev>',
+      to: [RESEND_TO_EMAIL],
+      reply_to: dados.email,
+      subject: `⏳ Nova solicitação: ${dados.nome} · ${isoParaBrasileiro(dados.dataInicio)} a ${isoParaBrasileiro(dados.dataFim)}`,
+      html: gerarTemplateEmailReserva({
+        ...dados,
+        linkWhatsAppDoCliente: linkWhatsApp(dados.telefoneDigitos),
+      }),
+    }),
+  });
+
+  if (!resposta.ok) {
+    throw new Error(`Resend respondeu ${resposta.status}: ${await resposta.text()}`);
+  }
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).json({ erro: 'Método não permitido' });
   }
 
-  if (!process.env.CLOUD_RESERVE_MANAGER_MAIL || !process.env.GOOGLE_PRIVATE_KEY || !process.env.RESEND_API_KEY) {
-    return res.status(500).json({ erro: 'Falha na configuração do servidor (Credenciais ausentes).' });
+  if (!credenciaisGooglePresentes()) {
+    console.error('❌ Credenciais do Google ausentes.');
+    return res.status(500).json({ erro: 'Falha na configuração do servidor.' });
+  }
+
+  const corpo = lerCorpo(req);
+  if (!corpo || typeof corpo !== 'object') {
+    return res.status(400).json({ erro: 'Requisição inválida.' });
+  }
+
+  // Honeypot: campo invisível que só robôs preenchem. Fingimos sucesso e não fazemos nada.
+  if (corpo.website) {
+    return res.status(200).json({ sucesso: true });
+  }
+
+  const { ok, erros, dados } = validarPedidoReserva(corpo, { hoje: hojeIso() });
+  if (!ok) {
+    return res.status(400).json({ erro: 'Confira os dados do formulário.', codigo: 'DADOS_INVALIDOS', campos: erros });
   }
 
   try {
-    const { nome, email, telefone, observacoes, dataInicio, dataFim } = req.body;
-
-    // ... (Seu código de autenticação do Google e inserção na agenda continua IGUAL aqui) ...
-    const auth = new google.auth.GoogleAuth({
-      credentials: {
-        client_email: process.env.CLOUD_RESERVE_MANAGER_MAIL,
-        private_key: process.env.GOOGLE_PRIVATE_KEY.trim().replace(/\\n/g, '\n'),
-      },
-      scopes: ['https://www.googleapis.com/auth/calendar.events'],
-    });
-    const calendar = google.calendar({ version: 'v3', auth });
-    const dataCheckin = new Date(dataInicio).toISOString().split('T')[0];
-    const dataCheckout = new Date(dataFim).toISOString().split('T')[0];
-    const evento = {
-      summary: `🏠 Reserva: ${nome}`,
-      description: `📞 WhatsApp: ${telefone}\n✉️ E-mail: ${email}\n📝 Obs: ${observacoes || 'Nenhuma'}`,
-      start: { date: dataCheckin },
-      end: { date: dataCheckout },
-      colorId: '2',
-    };
-    const googleResponse = await calendar.events.insert({
-      calendarId: process.env.VITE_GOOGLE_CALENDAR_ID,
-      requestBody: evento,
-    });
-    console.log("✅ Reserva criada no Google Agenda!");
-
-
-    // 🔄 NOVA ABORDAGEM: DISPARO DE E-MAIL COM FETCH PURO (À prova de Windows)
-    const numeroLimpo = telefone.replace(/\D/g, ''); 
-    const linkWhatsAppDoCliente = `https://wa.me/${numeroLimpo.startsWith('55') ? numeroLimpo : '55' + numeroLimpo}`;
-
-    const htmlDoEmail = gerarTemplateEmailReserva({
-      nome,
-      dataInicio,
-      dataFim,
-      telefone,
-      email,
-      observacoes,
-      linkWhatsAppDoCliente
-    });
-
-    console.log("📨 Enviando e-mail via API HTTP...");
-
-    const resendResponse = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: 'Casa 210 <onboarding@resend.dev>',
-        to: [process.env.RESEND_TO_EMAIL],
-        subject: `🚨 Nova Solicitação de Reserva: ${nome}`,
-        html: htmlDoEmail,
-      }),
-    });
-
-    if (!resendResponse.ok) {
-      const errorData = await resendResponse.json();
-      throw new Error(`Erro no Resend: ${JSON.stringify(errorData)}`);
+    // Confere conflito com qualquer evento existente no período
+    const eventos = await listarEventos({ inicioIso: dados.dataInicio, fimIso: dados.dataFim });
+    const ocupadas = eventosParaDatasOcupadas(eventos);
+    if (intervaloConflita(dados.dataInicio, dados.dataFim, ocupadas)) {
+      return res.status(409).json({
+        erro: 'Essas datas acabaram de ficar indisponíveis. Escolha outro período.',
+        codigo: 'DATAS_INDISPONIVEIS',
+      });
     }
 
-    console.log("✉️ E-mail de notificação enviado com sucesso!");
-
-    res.status(200).json({ sucesso: true, link: googleResponse.data.htmlLink });
-
+    const noites = contarNoites(dados.dataInicio, dados.dataFim);
+    await inserirEvento({
+      summary: `⏳ Solicitação: ${dados.nome}`,
+      description: [
+        `📅 ${noites} ${noites === 1 ? 'noite' : 'noites'}`,
+        `📞 WhatsApp: ${dados.telefone}`,
+        `✉️ E-mail: ${dados.email}`,
+        `📝 Obs: ${dados.observacoes || 'Nenhuma'}`,
+        '',
+        'Pedido feito pelo site. Confirme com o hóspede e renomeie o evento; se recusar, apague-o.',
+      ].join('\n'),
+      start: { date: dados.dataInicio },
+      end: { date: dados.dataFim }, // fim exclusivo: o dia de check-out fica livre
+      colorId: COR_PENDENTE,
+    });
+    console.log(`✅ Solicitação criada: ${dados.dataInicio} → ${dados.dataFim}`);
   } catch (error) {
-    console.error('❌ Erro detalhado no Servidor:', error.message);
-    res.status(500).json({ erro: 'Falha ao processar a reserva.' });
+    console.error('❌ Erro ao registrar a solicitação:', error.message);
+    return res.status(502).json({ erro: 'Não conseguimos registrar seu pedido agora. Tente novamente em instantes.' });
   }
+
+  // A partir daqui o pedido já existe: falha no e-mail não pode virar erro para o hóspede.
+  try {
+    await notificarAnfitriao(dados);
+    console.log('✉️ Anfitrião notificado.');
+  } catch (error) {
+    console.error('⚠️ Pedido salvo, mas o e-mail falhou:', error.message);
+  }
+
+  return res.status(201).json({ sucesso: true });
 }

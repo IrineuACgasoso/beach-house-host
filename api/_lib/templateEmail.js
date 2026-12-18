@@ -1,0 +1,60 @@
+// api/_lib/templateEmail.js
+import { isoParaBrasileiro, contarNoites } from '../../shared/datas.js';
+
+/** Escapa texto do usuário antes de colocá-lo no HTML do e-mail. */
+export function escaparHtml(valor = '') {
+  return String(valor)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const VERDE = '#2C4C3B';
+const AREIA = '#C69C6D';
+const AREIA_ESCURA = '#9A7346';
+
+export function gerarTemplateEmailReserva({ nome, dataInicio, dataFim, telefone, email, observacoes, linkWhatsAppDoCliente }) {
+  const noites = contarNoites(dataInicio, dataFim);
+  const n = escaparHtml(nome);
+  const obs = observacoes ? escaparHtml(observacoes).replace(/\n/g, '<br>') : 'Nenhuma observação enviada.';
+
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; background-color: #ffffff;">
+      <div style="background-color: ${VERDE}; color: #ffffff; padding: 24px; text-align: center;">
+        <p style="margin: 0; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: ${AREIA};">Casa 210 · Maragogi</p>
+        <h1 style="margin: 8px 0 0; font-size: 22px;">⏳ Nova solicitação de reserva</h1>
+        <p style="margin: 6px 0 0; opacity: 0.85; font-size: 14px;">As datas já foram pré-bloqueadas na sua agenda.</p>
+      </div>
+
+      <div style="padding: 24px; color: #334155; line-height: 1.6; font-size: 15px;">
+        <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 0;">Estadia</h3>
+        <p style="margin: 8px 0;"><strong>👤 Hóspede:</strong> ${n}</p>
+        <p style="margin: 8px 0;"><strong>📅 Período:</strong>
+          <span style="color: ${AREIA_ESCURA}; font-weight: bold;">${isoParaBrasileiro(dataInicio)}</span> até
+          <span style="color: ${AREIA_ESCURA}; font-weight: bold;">${isoParaBrasileiro(dataFim)}</span>
+          (${noites} ${noites === 1 ? 'noite' : 'noites'})
+        </p>
+
+        <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 24px;">Contato</h3>
+        <p style="margin: 8px 0;"><strong>📞 WhatsApp:</strong> ${escaparHtml(telefone)}</p>
+        <p style="margin: 8px 0;"><strong>✉️ E-mail:</strong> ${escaparHtml(email)}</p>
+
+        <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 24px;">Observações</h3>
+        <p style="background-color: #f8fafc; padding: 12px; border-radius: 8px; font-style: italic; margin: 8px 0; border-left: 4px solid ${AREIA};">${obs}</p>
+
+        <div style="text-align: center; margin: 32px 0 8px;">
+          <a href="${escaparHtml(linkWhatsAppDoCliente)}" target="_blank" style="background-color: ${VERDE}; color: #ffffff; text-decoration: none; padding: 14px 28px; font-weight: bold; border-radius: 999px; display: inline-block;">
+            💬 Chamar hóspede no WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <div style="text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding: 16px 24px;">
+        No Google Agenda o pedido aparece como "⏳ Solicitação". Ao confirmar, renomeie o evento;
+        se recusar, apague-o para liberar as datas.
+      </div>
+    </div>
+  `;
+}

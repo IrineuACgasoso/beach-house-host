@@ -18,7 +18,8 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 ## ✨ Principais Funcionalidades
 
 * **Calendário Inteligente:** Bloqueio automático de datas passadas e de dias já reservados.
-* **Sincronização em Tempo Real:** Leitura e gravação de eventos diretamente no Google Agenda utilizando uma Service Account.
+* **Sincronização em Tempo Real:** Leitura e gravação de eventos no Google Agenda pelo servidor, com uma Service Account (a agenda pode ficar privada; o site só recebe as datas ocupadas).
+* **Pedidos seguros:** Validação no servidor, checagem de conflito de datas, proteção anti-robô e e-mail com conteúdo escapado.
 * **Notificações Automatizadas:** Disparo instantâneo de e-mails transacionais (via Resend) a cada nova solicitação de reserva.
 * **Design Responsivo:** Interface moderna e amigável para dispositivos móveis, garantindo a melhor experiência (UX) para o usuário final.
 * **Guia Local:** Seção dedicada com dicas de turismo, regras da casa e galeria de fotos.
@@ -58,20 +59,22 @@ cd beach-house-host
 npm install
 ```
 ### 3. Configurando as Variáveis de Ambiente
-Crie um arquivo chamado .env.local na raiz do projeto. Você precisará de credenciais do Google Cloud e do Resend para o sistema funcionar corretamente:
+Copie o arquivo `.env.example` para `.env.local` e preencha as credenciais do Google Cloud e do Resend.
+Todas as variáveis são lidas **somente no servidor** (`/api`) — nenhuma chave vai para o navegador:
 ```bash
-# Frontend
-VITE_GOOGLE_CALENDAR_ID="seu_id_do_calendario"
-VITE_GOOGLE_API_KEY="sua_chave_publica_do_google"
-
-# Backend
+GOOGLE_CALENDAR_ID="seu_id_do_calendario"
 CLOUD_RESERVE_MANAGER_MAIL="email_do_bot_google_cloud"
 GOOGLE_PRIVATE_KEY="sua_chave_privada_gigante"
 RESEND_TO_EMAIL="seu_email_para_receber_notificacoes"
 RESEND_API_KEY="sua_chave_do_resend"
 ```
 
-### 4. Iniciando o servidor de desenvolvimento
+### 4. Testes
+```bash
+npm test
+```
+
+### 5. Iniciando o servidor de desenvolvimento
 Como o projeto utiliza Vercel Serverless Functions, utilize a CLI da Vercel para emular o ambiente completo na sua máquina:
 ```bash
 vercel dev

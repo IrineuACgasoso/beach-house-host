@@ -1,51 +1,53 @@
-import './App.css'
-
-import Header from './components/Header'
-import Calendario from './components/Calendario/index'
-import InfoCasa from './components/InfoCasa'
-import Guia from './components/Guia/Guia'
-import RegrasCasa from './components/RegrasCasa'
-import BotaoWhatsApp from './components/BotaoWhatsApp'
-import Galeria from './components/Galeria'
+import Navbar from './components/Navbar';
+import Header from './components/Header';
+import Galeria from './components/Galeria';
+import InfoCasa from './components/InfoCasa';
+import RegrasCasa from './components/RegrasCasa';
+import Guia from './components/Guia/Guia';
+import Calendario from './components/Calendario/index';
+import Footer from './components/Footer';
+import BotaoWhatsApp from './components/BotaoWhatsApp';
 
 function App() {
   return (
-    <div className="min-h-screen bg-areia-bg text-slate-800">
-      {/* O Cabeçalho com o fundo animado e a logo */}
+    <div className="min-h-screen">
+      <Navbar />
+
+      {/* Hero com a foto de Maragogi e a logo */}
       <Header />
 
-      {/* Galeria de Fotos */}
+      {/* Galeria de fotos */}
       <Galeria />
 
-      {/* Grid Principal (Responsivo) */}
-      <main className="max-w-6xl mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* Lado Esquerdo: Detalhes da Casa */}
-        <div className="lg:col-span-7 w-full flex flex-col items-center lg:items-end gap-6">
+      {/* Conteúdo + calendário.
+          Mobile: o calendário aparece logo após "Sobre a casa".
+          Desktop: ele ocupa a coluna direita e fica fixo enquanto a página rola. */}
+      <main className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-x-14 gap-y-20 px-5 pb-24 sm:gap-y-28 sm:px-8 sm:pb-32 lg:grid-cols-12">
+        <div className="lg:col-span-7 lg:col-start-1">
           <InfoCasa />
-
-          <RegrasCasa />
-
-          <Guia />
-
         </div>
 
-        {/* Lado Direito: Calendário */}
-        <div className="lg:col-span-5 w-full flex justify-center lg:justify-start">
+        <aside
+          id="reservar"
+          className="lg:sticky lg:top-24 lg:col-span-5 lg:col-start-8 lg:row-span-3 lg:row-start-1"
+        >
           <Calendario />
+        </aside>
+
+        <div className="lg:col-span-7 lg:col-start-1">
+          <RegrasCasa />
         </div>
 
+        <div className="lg:col-span-7 lg:col-start-1">
+          <Guia />
+        </div>
       </main>
 
-      {/* Rodapé Simples */}
-      <footer className="text-center py-6 text-sm text-slate-400 border-t border-slate-200 mt-12 pb-24 lg:pb-6">
-        &copy; {new Date().getFullYear()} - Casa 210 Beach House. Todos os direitos reservados.
-      </footer>
+      <Footer />
 
-      {/* Botão Flutuante */}
       <BotaoWhatsApp />
     </div>
-  )
+  );
 }
 
-export default App
+export default App;

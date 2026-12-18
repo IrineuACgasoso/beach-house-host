@@ -1,130 +1,192 @@
 // src/components/Calendario/FormularioReserva.jsx
 
 import { useState } from 'react';
-import { ArrowLeft, Loader2, Send, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Loader2, Send, CheckCircle2, CalendarDays, AlertCircle } from 'lucide-react';
 import { enviarSolicitacaoReserva } from '../../services/agendaService';
 
-export default function FormularioReserva({ dataInicio, dataFim, onVoltar }) {
+const estiloCampo =
+  'w-full rounded-xl border-0 bg-areia-clara px-3.5 py-3 text-sm text-slate-800 ring-1 ring-verde-casa/10 transition placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-onda-casa aria-invalid:ring-red-300 aria-invalid:bg-red-50/40';
+const estiloRotulo = 'mb-1.5 block text-xs font-semibold text-slate-600';
+
+function Campo({ id, rotulo, erro, children }) {
+  return (
+    <div>
+      <label htmlFor={id} className={estiloRotulo}>{rotulo}</label>
+      {children}
+      {erro && (
+        <p id={`${id}-erro`} className="mt-1.5 text-xs font-medium text-red-600">{erro}</p>
+      )}
+    </div>
+  );
+}
+
+export default function FormularioReserva({ dataInicio, dataFim, noites, onVoltar, onDatasIndisponiveis }) {
   const [formData, setFormData] = useState({
     nome: '',
     email: '',
     telefone: '',
-    observacoes: ''
+    observacoes: '',
+    website: '', // honeypot: invisível para pessoas, preenchido por robôs
   });
   const [carregando, setCarregando] = useState(false);
   const [sucesso, setSucesso] = useState(false);
+  const [erroGeral, setErroGeral] = useState(null);
+  const [errosCampos, setErrosCampos] = useState({});
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    if (errosCampos[name]) setErrosCampos((prev) => ({ ...prev, [name]: undefined }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setCarregando(true);
+    setErroGeral(null);
+    setErrosCampos({});
 
     try {
-      // Chama o serviço passando os dados do form e as datas do calendário
       await enviarSolicitacaoReserva({ ...formData, dataInicio, dataFim });
       setSucesso(true);
     } catch (error) {
-      console.error("Erro ao enviar reserva", error);
-      alert("Houve um erro ao solicitar a reserva. Tente novamente.");
+      console.error('Erro ao enviar reserva', error);
+      if (error.codigo === 'DATAS_INDISPONIVEIS' && onDatasIndisponiveis) {
+        onDatasIndisponiveis(error.message);
+        return;
+      }
+      const { datas, ...campos } = error.campos || {};
+      setErrosCampos(campos);
+      setErroGeral(datas || error.message);
     } finally {
       setCarregando(false);
     }
   };
 
-  // Se a reserva deu certo, mostra a tela de sucesso
+  const atributosErro = (nome) =>
+    errosCampos[nome] ? { 'aria-invalid': true, 'aria-describedby': `${nome}-erro` } : {};
+
+  const inicioFormatado = dataInicio.toLocaleDateString('pt-BR');
+  const fimFormatado = dataFim.toLocaleDateString('pt-BR');
+
+  // Tela de sucesso
   if (sucesso) {
     return (
-      <div className="flex flex-col items-center justify-center text-center py-8 gap-4">
-        {/* Ícone com o Verde Esmeralda Escuro da Casa */}
-        <CheckCircle className="w-16 h-16 text-emerald-800" />
-        
-        {/* Título com o Verde Esmeralda */}
-        <h3 className="text-2xl font-bold text-emerald-800">Pedido Enviado!</h3>
-        
-        <p className="text-sm text-slate-600">
-          Recebemos sua solicitação para os dias{' '}
-          {/* Datas em destaque com o tom Âmbar/Laranja */}
-          <strong className="text-amber-700">{dataInicio.toLocaleDateString('pt-BR')}</strong> até{' '}
-          <strong className="text-amber-700">{dataFim.toLocaleDateString('pt-BR')}</strong>.
+      <div className="flex animate-scale-in flex-col items-center gap-4 py-6 text-center">
+        <span className="grid size-20 place-items-center rounded-full bg-verde-claro">
+          <CheckCircle2 className="size-10 text-verde-casa" />
+        </span>
+
+        <h3 className="font-display text-3xl font-medium text-verde-casa">Pedido enviado!</h3>
+
+        <p className="text-sm leading-relaxed text-slate-600">
+          Recebemos sua solicitação para os dias <strong className="text-areia-escura">{inicioFormatado}</strong> até{' '}
+          <strong className="text-areia-escura">{fimFormatado}</strong>.
         </p>
-        
-        <p className="text-sm text-slate-600 mb-4">
+
+        <p className="text-sm leading-relaxed text-slate-600">
           Em breve entraremos em contato pelo WhatsApp para confirmar os detalhes.
         </p>
-        
-        {/* Botão Laranja com Hover (Você já tinha feito isso perfeitamente!) */}
-        <button 
+
+        <button
           onClick={onVoltar}
-          className="px-6 py-3 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700 transition-colors w-full"
+          className="mt-4 w-full rounded-2xl bg-verde-casa py-4 font-semibold text-white transition-colors hover:bg-verde-escuro"
         >
-          Voltar ao Calendário
+          Voltar ao calendário
         </button>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
-      <div className="flex items-center gap-2 border-b border-teal-100 pb-3">
-        <button onClick={onVoltar} className="text-slate-400 hover:text-amber-600 transition-colors p-1">
-          <ArrowLeft className="w-5 h-5" />
+    <div className="flex animate-fade-up flex-col gap-5">
+      <div className="flex items-center gap-3">
+        <button
+          onClick={onVoltar}
+          aria-label="Voltar ao calendário"
+          className="grid size-10 place-items-center rounded-full bg-areia-clara text-slate-500 ring-1 ring-verde-casa/10 transition-colors hover:text-verde-casa"
+        >
+          <ArrowLeft className="size-5" />
         </button>
-        <h3 className="text-lg font-bold text-teal-800">Seus Dados</h3>
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-casa">Quase lá</span>
+          <h3 className="font-display text-2xl font-medium leading-tight text-verde-casa">Seus dados</h3>
+        </div>
       </div>
 
-      <p className="text-xs text-slate-500 mb-2">
-        Preencha os campos abaixo para solicitar sua reserva de <strong>{dataInicio.toLocaleDateString('pt-BR')}</strong> a <strong>{dataFim.toLocaleDateString('pt-BR')}</strong>.
-      </p>
+      {/* Resumo da estadia */}
+      <div className="flex items-center gap-3 rounded-2xl bg-verde-claro px-4 py-3">
+        <CalendarDays className="size-5 shrink-0 text-verde-casa" />
+        <p className="text-sm text-verde-casa">
+          <strong>{inicioFormatado}</strong> → <strong>{fimFormatado}</strong>
+          <span className="text-verde-casa/60"> · {noites} {noites === 1 ? 'noite' : 'noites'}</span>
+        </p>
+      </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <div>
-          <label className="text-xs font-semibold text-slate-600 mb-1 block">Nome Completo</label>
-          <input 
-            type="text" name="nome" required value={formData.nome} onChange={handleInputChange}
-            className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
-            placeholder="Ex: João da Silva"
+      <form onSubmit={handleSubmit} className="relative flex flex-col gap-4">
+        {/* Honeypot anti-robô: fora da tela, fora do tab e ignorado por leitores de tela */}
+        <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
+          <label htmlFor="website">Não preencha este campo</label>
+          <input
+            id="website" type="text" name="website" tabIndex={-1} autoComplete="off"
+            value={formData.website} onChange={handleInputChange}
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs font-semibold text-slate-600 mb-1 block">WhatsApp</label>
-            <input 
-              type="tel" name="telefone" required value={formData.telefone} onChange={handleInputChange}
-              className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+        <Campo id="nome" rotulo="Nome completo" erro={errosCampos.nome}>
+          <input
+            id="nome" type="text" name="nome" required minLength={2} maxLength={100} autoComplete="name"
+            value={formData.nome} onChange={handleInputChange} {...atributosErro('nome')}
+            className={estiloCampo}
+            placeholder="Ex: João da Silva"
+          />
+        </Campo>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Campo id="telefone" rotulo="WhatsApp" erro={errosCampos.telefone}>
+            <input
+              id="telefone" type="tel" name="telefone" required autoComplete="tel" inputMode="tel" maxLength={20}
+              value={formData.telefone} onChange={handleInputChange} {...atributosErro('telefone')}
+              className={estiloCampo}
               placeholder="(00) 00000-0000"
             />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-slate-600 mb-1 block">E-mail</label>
-            <input 
-              type="email" name="email" required value={formData.email} onChange={handleInputChange}
-              className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+          </Campo>
+          <Campo id="email" rotulo="E-mail" erro={errosCampos.email}>
+            <input
+              id="email" type="email" name="email" required maxLength={254} autoComplete="email"
+              value={formData.email} onChange={handleInputChange} {...atributosErro('email')}
+              className={estiloCampo}
               placeholder="seu@email.com"
             />
-          </div>
+          </Campo>
         </div>
 
-        <div>
-          <label className="text-xs font-semibold text-slate-600 mb-1 block">Observações (Opcional)</label>
-          <textarea 
-            name="observacoes" rows="2" value={formData.observacoes} onChange={handleInputChange}
-            className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
-            placeholder="Algum pedido especial?"
-          ></textarea>
-        </div>
-
-        <button 
-          type="submit" 
-          disabled={carregando}
-          className="mt-2 w-full py-3 bg-teal-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-teal-800 transition-colors disabled:opacity-70"
+        <Campo
+          id="observacoes"
+          rotulo={<>Observações <span className="font-normal text-slate-400">(opcional)</span></>}
+          erro={errosCampos.observacoes}
         >
-          {carregando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
-          {carregando ? 'Enviando...' : 'Solicitar Reserva'}
+          <textarea
+            id="observacoes" name="observacoes" rows="3" maxLength={1000}
+            value={formData.observacoes} onChange={handleInputChange} {...atributosErro('observacoes')}
+            className={`${estiloCampo} resize-none`}
+            placeholder="Algum pedido especial?"
+          />
+        </Campo>
+
+        {erroGeral && (
+          <div role="alert" className="flex animate-fade-up items-start gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <p>{erroGeral}</p>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={carregando}
+          className="mt-1 flex w-full items-center justify-center gap-2 rounded-2xl bg-verde-casa py-4 font-semibold text-white shadow-lg shadow-verde-casa/25 transition-colors hover:bg-verde-escuro disabled:opacity-70"
+        >
+          {carregando ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5" />}
+          {carregando ? 'Enviando...' : 'Solicitar reserva'}
         </button>
       </form>
     </div>
