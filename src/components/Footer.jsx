@@ -1,4 +1,5 @@
 import { MapPin, MessageCircle, CalendarDays } from 'lucide-react';
+import icone from '../assets/iconecasa210.png?w=128&format=webp';
 import { LINKS_RODAPE } from '../utils/navegacao';
 import { URL_POLITICA } from '../../shared/privacidade.js';
 import { linkWhatsApp } from '../services/contato';
@@ -42,7 +43,7 @@ export default function Footer() {
           <div className="grid gap-10 py-12 sm:grid-cols-3">
             <div className="flex items-center gap-4">
               <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white">
-                <img src="/iconecasa210.png" alt="" className="size-full scale-110 object-cover" />
+                <img src={icone} alt="" width="128" height="128" className="size-full scale-110 object-cover" />
               </span>
               <p className="text-sm leading-relaxed text-white/60">
                 Casa de praia em condomínio fechado, a menos de 100 metros do mar.
@@ -50,7 +51,7 @@ export default function Footer() {
             </div>
 
             <nav>
-              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/40">Navegação</p>
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/60">Navegação</p>
               <ul className="grid grid-cols-2 gap-2 text-sm">
                 {LINKS_RODAPE.map((link) => (
                   <li key={link.href}>
@@ -63,7 +64,7 @@ export default function Footer() {
             </nav>
 
             <div>
-              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/40">Localização</p>
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/60">Localização</p>
               <p className="flex items-start gap-2 text-sm text-white/75">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-areia-casa" />
                 Maragogi, Alagoas — Brasil

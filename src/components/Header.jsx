@@ -1,8 +1,9 @@
 // src/components/Header.jsx — Hero com a foto de Maragogi, chamada principal e a logo.
 
 import { ArrowRight, MapPin, Users, BedDouble, Waves } from 'lucide-react';
-import logoPng from '../assets/headerLogo.png';
-import backgroundMaragogi from '../assets/maragogi-bg.jpeg';
+import logoPng from '../assets/headerLogo.png?w=1040&format=webp';
+// Maior imagem da primeira tela: vite/seo.js pré-carrega este arquivo no index.html.
+import backgroundMaragogi from '../assets/maragogi-bg.jpeg?format=webp&quality=75';
 
 const destaques = [
   { icone: Users, valor: '10', rotulo: 'hóspedes' },
@@ -18,6 +19,7 @@ export default function Header() {
         <img
           src={backgroundMaragogi}
           alt="Vista aérea do mar azul-turquesa de Maragogi"
+          fetchPriority="high"
           className="absolute inset-0 -z-20 size-full object-cover motion-safe:animate-ken-burns"
         />
         {/* Gradientes para dar leitura ao texto */}
@@ -59,20 +61,19 @@ export default function Header() {
               </div>
 
               {/* Destaques rápidos */}
-              <dl className="mt-10 flex animate-fade-up gap-x-6 gap-y-4 border-t sm:gap-x-8 border-white/15 pt-6 [animation-delay:400ms]">
+              <ul className="mt-10 flex animate-fade-up gap-x-6 gap-y-4 border-t sm:gap-x-8 border-white/15 pt-6 [animation-delay:400ms]">
                 {destaques.map(({ icone: Icone, valor, rotulo }) => (
-                  <div key={rotulo} className="flex items-center gap-3">
+                  <li key={rotulo} className="flex items-center gap-3">
                     <span className="hidden size-10 place-items-center rounded-full bg-white/10 ring-1 ring-white/20 sm:grid">
                       <Icone className="size-[18px] text-areia-casa" />
                     </span>
                     <div className="leading-tight">
-                      <dt className="sr-only">{rotulo}</dt>
-                      <dd className="font-display text-xl font-semibold text-white">{valor}</dd>
-                      <dd className="text-xs text-white/70">{rotulo}</dd>
+                      <p className="font-display text-xl font-semibold text-white">{valor}</p>
+                      <p className="text-xs text-white/70">{rotulo}</p>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </dl>
+              </ul>
             </div>
 
             {/* Logo em cartão de vidro (desktop) */}
@@ -82,6 +83,7 @@ export default function Header() {
                   <img
                     src={logoPng}
                     alt="Logo Casa 210 Beach House Maragogi"
+                    loading="lazy"
                     className="size-full scale-[1.45] object-contain"
                   />
                 </div>

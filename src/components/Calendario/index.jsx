@@ -162,7 +162,7 @@ export default function Calendario() {
           {/* Preço em destaque, como nos apps de aluguel */}
           <div className="flex items-start justify-between gap-4">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-casa">
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-escura">
                 {orcamento ? 'Sua estadia' : 'A partir de'}
               </span>
               <p className="mt-1 flex items-baseline gap-1.5">
@@ -221,7 +221,7 @@ export default function Calendario() {
           {carregando ? (
             <div className="flex h-[330px] flex-col items-center justify-center gap-3 text-onda-casa">
               <Loader2 className="size-8 animate-spin" />
-              <p className="text-xs font-medium text-slate-400">Consultando a disponibilidade...</p>
+              <p className="text-xs font-medium text-slate-500">Consultando a disponibilidade...</p>
             </div>
           ) : erroCarregamento ? (
             <div className="flex h-[330px] flex-col items-center justify-center gap-3 px-6 text-center">
@@ -260,6 +260,8 @@ export default function Calendario() {
                 next2Label={null}
                 prevLabel={<ChevronLeft className="size-4" />}
                 nextLabel={<ChevronRight className="size-4" />}
+                prevAriaLabel="Período anterior"
+                nextAriaLabel="Próximo período"
                 locale="pt-BR"
               />
             </div>
@@ -277,7 +279,7 @@ export default function Calendario() {
                   Solicitar reserva
                   <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
                 </button>
-                <p className="text-center text-xs text-slate-400">
+                <p className="text-center text-xs text-slate-500">
                   Nada é cobrado agora: confirmamos a disponibilidade e combinamos o pagamento com você.
                 </p>
               </div>
@@ -287,14 +289,14 @@ export default function Calendario() {
                   href={linkWhatsApp(mensagemReserva({ dataInicio: inicioIso, dataFim: fimIso, hospedes, orcamento }))}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-onda-casa transition-colors hover:text-verde-casa"
+                  className="text-onda-escura transition-colors hover:text-verde-casa"
                 >
                   Prefere conversar? Enviar pelo WhatsApp
                 </a>
                 <span className="text-slate-200" aria-hidden="true">|</span>
                 <button
                   onClick={limparPeriodo}
-                  className="inline-flex items-center gap-1.5 text-slate-400 transition-colors hover:text-areia-escura"
+                  className="inline-flex items-center gap-1.5 text-slate-500 transition-colors hover:text-areia-escura"
                 >
                   <RotateCcw className="size-3.5" />
                   Limpar datas

@@ -5,7 +5,7 @@ function Linha({ rotulo, detalhe, valor }) {
     <div className="flex items-baseline justify-between gap-4">
       <dt className="text-slate-600">
         {rotulo}
-        {detalhe && <span className="ml-1.5 text-xs text-slate-400">· {detalhe}</span>}
+        {detalhe && <span className="ml-1.5 text-xs text-slate-500">· {detalhe}</span>}
       </dt>
       <dd className="shrink-0 tabular-nums text-slate-700">{valor}</dd>
     </div>

@@ -5,7 +5,7 @@ export default function CabecalhoSecao({ sobretitulo, titulo, descricao, claro =
       {sobretitulo && (
         <span
           className={`inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] ${
-            claro ? 'text-areia-casa' : 'text-onda-casa'
+            claro ? 'text-areia-casa' : 'text-onda-escura'
           }`}
         >
           <span className={`h-px w-6 ${claro ? 'bg-areia-casa' : 'bg-onda-casa'}`} />

@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/react';
 import Navbar from './components/Navbar';
 import Header from './components/Header';
 import Galeria from './components/Galeria';
@@ -66,6 +67,7 @@ function App() {
           <BarraReservaMobile />
         </div>
       </ReservaProvider>
+      <Analytics />
     </ToastProvider>
   );
 }

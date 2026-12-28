@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
+import icone from '../assets/iconecasa210.png?w=128&format=webp';
 import { LINKS_NAVEGACAO } from '../utils/navegacao';
 
 export default function Navbar() {
@@ -25,7 +26,7 @@ export default function Navbar() {
         >
           <a href="#topo" className="flex items-center gap-3 rounded-full pr-2">
             <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-white ring-1 ring-verde-casa/10">
-              <img src="/iconecasa210.png" alt="" className="size-full scale-110 object-cover" />
+              <img src={icone} alt="" width="128" height="128" className="size-full scale-110 object-cover" />
             </span>
             <span className="flex flex-col leading-none">
               <span className="font-display text-lg font-semibold text-verde-casa">Casa 210</span>

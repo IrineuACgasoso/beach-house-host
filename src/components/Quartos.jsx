@@ -1,5 +1,6 @@
 import { BedDouble, Bath, Plus } from 'lucide-react';
 import CabecalhoSecao from './ui/CabecalhoSecao';
+import Foto from './ui/Foto';
 import { QUARTOS } from '../data/conteudo';
 import { FOTOS_POR_ID } from '../data/fotos';
 
@@ -10,15 +11,19 @@ export default function Quartos() {
 
       {/* Celular: carrossel; telas maiores: grade */}
       <ul className="no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0">
-        {QUARTOS.map(({ nome, foto, camas, suite, extra }) => (
+        {QUARTOS.map(({ nome, foto, camas, suite, extra }, indice) => (
           <li
             key={nome}
             className="w-[78%] shrink-0 snap-start overflow-hidden rounded-3xl bg-white shadow-suave ring-1 ring-verde-casa/5 sm:w-auto sm:first:col-span-2"
           >
-            <img
-              src={FOTOS_POR_ID[foto]}
+            <Foto
+              foto={FOTOS_POR_ID[foto]}
               alt={`${nome}: ${camas.join(' e ')}`}
-              loading="lazy"
+              sizes={
+                indice === 0
+                  ? '(min-width: 1024px) 700px, (min-width: 640px) 100vw, 78vw'
+                  : '(min-width: 1024px) 350px, (min-width: 640px) 50vw, 78vw'
+              }
               className="aspect-[4/3] w-full object-cover sm:aspect-[16/10]"
             />
             <div className="flex flex-col gap-2 p-5">

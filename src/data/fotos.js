@@ -1,16 +1,21 @@
 // Fotos da casa em um só lugar (galeria e cartões dos quartos usam os mesmos arquivos).
-import quarto1 from '../assets/galeria/quarto1.png';
-import quarto2 from '../assets/galeria/quarto2.png';
-import quarto3 from '../assets/galeria/quarto3.png';
-import suite from '../assets/galeria/suite.png';
-import kitnet from '../assets/galeria/kitnet.jpg';
-import churrasqueira from '../assets/galeria/churrasqueira.png';
-import pool from '../assets/galeria/pool.jpg';
-import quintal1 from '../assets/galeria/quintal1.jpg';
-import quintal2 from '../assets/galeria/quintal2.jpg';
-import upperview from '../assets/galeria/upperview.png';
-import varanda from '../assets/galeria/varanda.png';
+// Para trocar ou acrescentar uma foto, basta colocar o arquivo original em src/assets/galeria:
+// o build gera as versões WebP em vários tamanhos e a miniatura borrada (vite-imagetools).
+const tamanhos = import.meta.glob('../assets/galeria/*.{png,jpg,jpeg}', {
+  eager: true,
+  import: 'default',
+  query: { w: '320;640;960;1600', format: 'webp', quality: '72', as: 'img' },
+});
+const borradas = import.meta.glob('../assets/galeria/*.{png,jpg,jpeg}', {
+  eager: true,
+  import: 'default',
+  query: { w: '16', format: 'webp', quality: '40', inline: '' },
+});
 
-export const FOTOS_POR_ID = {
-  quarto1, quarto2, quarto3, suite, kitnet, churrasqueira, pool, quintal1, quintal2, upperview, varanda,
-};
+// A chave é o nome do arquivo sem extensão: pool.jpg -> FOTOS_POR_ID.pool
+export const FOTOS_POR_ID = Object.fromEntries(
+  Object.entries(tamanhos).map(([caminho, { src, srcset, w, h }]) => [
+    caminho.split('/').pop().replace(/\.\w+$/, ''),
+    { src, srcset, largura: w, altura: h, borrada: borradas[caminho] },
+  ])
+);

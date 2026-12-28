@@ -71,7 +71,7 @@
   font-size: 0.68rem !important;
   font-weight: 600 !important;
   letter-spacing: 0.08em;
-  color: #94a3b8; /* slate-400 */
+  color: #64748b; /* slate-500 */
   margin-bottom: 0.25rem;
 }
 
@@ -227,7 +227,7 @@
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.01em;
-  color: #94a3b8; /* slate-400 */
+  color: #64748b; /* slate-500 */
   font-variant-numeric: tabular-nums;
 }
 
@@ -238,7 +238,7 @@
 
 /* Dentro da seleção o preço acompanha a cor do dia */
 .custom-calendar-wrapper .react-calendar__tile--range .tile-preco {
-  color: var(--raw-onda-casa);
+  color: var(--raw-onda-escura);
 }
 .custom-calendar-wrapper .react-calendar__tile--rangeStart .tile-preco,
 .custom-calendar-wrapper .react-calendar__tile--rangeEnd .tile-preco {

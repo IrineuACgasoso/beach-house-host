@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, Images } from 'lucide-react';
 import CabecalhoSecao from './ui/CabecalhoSecao';
+import Foto from './ui/Foto';
 import { FOTOS_POR_ID } from '../data/fotos';
-
 
 // A primeira foto é a de destaque no mosaico.
 const FOTOS = [
-  { src: FOTOS_POR_ID.pool, legenda: 'Piscina privativa' },
-  { src: FOTOS_POR_ID.varanda, legenda: 'Varanda' },
-  { src: FOTOS_POR_ID.churrasqueira, legenda: 'Espaço gourmet' },
-  { src: FOTOS_POR_ID.suite, legenda: 'Suíte' },
-  { src: FOTOS_POR_ID.upperview, legenda: 'Vista aérea' },
-  { src: FOTOS_POR_ID.quarto1, legenda: 'Quarto 1' },
-  { src: FOTOS_POR_ID.quarto2, legenda: 'Quarto 2' },
-  { src: FOTOS_POR_ID.quarto3, legenda: 'Quarto 3' },
-  { src: FOTOS_POR_ID.kitnet, legenda: 'Kitnet' },
-  { src: FOTOS_POR_ID.quintal1, legenda: 'Quintal' },
-  { src: FOTOS_POR_ID.quintal2, legenda: 'Quintal' },
+  { foto: FOTOS_POR_ID.pool, legenda: 'Piscina privativa' },
+  { foto: FOTOS_POR_ID.varanda, legenda: 'Varanda' },
+  { foto: FOTOS_POR_ID.churrasqueira, legenda: 'Espaço gourmet' },
+  { foto: FOTOS_POR_ID.suite, legenda: 'Suíte' },
+  { foto: FOTOS_POR_ID.upperview, legenda: 'Vista aérea' },
+  { foto: FOTOS_POR_ID.quarto1, legenda: 'Quarto 1' },
+  { foto: FOTOS_POR_ID.quarto2, legenda: 'Quarto 2' },
+  { foto: FOTOS_POR_ID.quarto3, legenda: 'Quarto 3' },
+  { foto: FOTOS_POR_ID.kitnet, legenda: 'Kitnet' },
+  { foto: FOTOS_POR_ID.quintal1, legenda: 'Quintal' },
+  { foto: FOTOS_POR_ID.quintal2, legenda: 'Quintal' },
 ];
 
 // Quantas fotos aparecem no mosaico do desktop (o restante fica no lightbox).
@@ -85,15 +85,16 @@ export default function Galeria() {
 
       {/* Mobile: carrossel horizontal com todas as fotos */}
       <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 md:hidden">
-        {FOTOS.map((foto, index) => (
+        {FOTOS.map(({ foto, legenda }, index) => (
           <button
             key={index}
             onClick={() => setFotoExpandida(index)}
             className="relative aspect-[4/5] w-[78%] shrink-0 snap-center overflow-hidden rounded-3xl"
           >
-            <img src={foto.src} alt={foto.legenda} loading="lazy" className="size-full object-cover" />
+            {/* Moldura em pé, foto deitada: a imagem é mais larga que a moldura */}
+            <Foto foto={foto} alt={legenda} sizes="100vw" className="size-full object-cover" />
             <span className="absolute bottom-3 left-3 rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
-              {foto.legenda}
+              {legenda}
             </span>
           </button>
         ))}
@@ -101,7 +102,7 @@ export default function Galeria() {
 
       {/* Desktop: mosaico (1 grande + 4 menores) */}
       <div className="hidden h-[520px] grid-cols-4 grid-rows-2 gap-4 md:grid lg:h-[580px]">
-        {FOTOS.slice(0, FOTOS_NO_MOSAICO).map((foto, index) => {
+        {FOTOS.slice(0, FOTOS_NO_MOSAICO).map(({ foto, legenda }, index) => {
           const ultima = index === FOTOS_NO_MOSAICO - 1;
           return (
             <button
@@ -109,15 +110,15 @@ export default function Galeria() {
               onClick={() => setFotoExpandida(index)}
               className={`group relative overflow-hidden rounded-3xl ${index === 0 ? 'col-span-2 row-span-2' : ''}`}
             >
-              <img
-                src={foto.src}
-                alt={foto.legenda}
-                loading="lazy"
+              <Foto
+                foto={foto}
+                alt={legenda}
+                sizes={index === 0 ? '(min-width: 1024px) 780px, 700px' : '400px'}
                 className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-linear-to-t from-black/45 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
               <span className="absolute bottom-4 left-4 translate-y-2 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-verde-casa opacity-0 backdrop-blur transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-                {foto.legenda}
+                {legenda}
               </span>
 
               {ultima && restantes > 0 && (
@@ -161,11 +162,13 @@ export default function Galeria() {
 
           {/* Foto em destaque */}
           <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 sm:px-20">
-            <img
+            <Foto
               key={fotoExpandida}
-              src={FOTOS[fotoExpandida].src}
+              foto={FOTOS[fotoExpandida].foto}
+              sizes="100vw"
+              loading="eager"
               alt={FOTOS[fotoExpandida].legenda}
-              className="max-h-full max-w-full animate-scale-in rounded-2xl object-contain shadow-2xl"
+              className="h-auto max-h-full w-auto max-w-full animate-scale-in rounded-2xl object-contain shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             />
 
@@ -191,19 +194,19 @@ export default function Galeria() {
             className="no-scrollbar flex gap-2 overflow-x-auto px-5 py-5 sm:justify-center"
             onClick={(e) => e.stopPropagation()}
           >
-            {FOTOS.map((foto, index) => (
+            {FOTOS.map(({ foto, legenda }, index) => (
               <button
                 key={index}
                 data-indice={index}
                 onClick={() => setFotoExpandida(index)}
-                aria-label={`Ver ${foto.legenda}`}
+                aria-label={`Ver ${legenda}`}
                 className={`h-14 w-20 shrink-0 overflow-hidden rounded-xl transition-all ${
                   index === fotoExpandida
                     ? 'opacity-100 ring-2 ring-areia-casa ring-offset-2 ring-offset-verde-escuro'
                     : 'opacity-45 hover:opacity-80'
                 }`}
               >
-                <img src={foto.src} alt="" className="size-full object-cover" />
+                <Foto foto={foto} alt="" sizes="80px" className="size-full object-cover" />
               </button>
             ))}
           </div>

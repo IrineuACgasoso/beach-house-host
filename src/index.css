@@ -1,14 +1,19 @@
 /* src/index.css */
 @import "tailwindcss";
+/* Fontes servidas pelo próprio site (sem pedidos ao Google). */
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/fraunces/opsz-italic.css";
 
 /* 1. PALETA DA CASA 210 — declarada no :root para o VS Code mostrar os quadradinhos de cor. 🎨 */
 :root {
   --raw-verde-casa: #2C4C3B;
   --raw-verde-escuro: #1F3729;
   --raw-onda-casa: #4A9087;
+  --raw-onda-escura: #35726A; /* textos pequenos: contraste AA sobre os fundos claros */
   --raw-azul-calendar: #7AC5FF;
   --raw-areia-casa: #C69C6D;
-  --raw-areia-escura: #9A7346;
+  --raw-areia-escura: #86623A;
   --raw-areia-bg: #fff2e4;
   --raw-verde-claro: #EAF0EB;
   --raw-areia-clara: #FCFAF6;
@@ -22,6 +27,7 @@
   --color-areia-casa: var(--raw-areia-casa);
   --color-areia-escura: var(--raw-areia-escura);
   --color-onda-casa: var(--raw-onda-casa);
+  --color-onda-escura: var(--raw-onda-escura);
 
   --color-verde-claro: var(--raw-verde-claro);
   --color-areia-clara: var(--raw-areia-clara);
@@ -31,8 +37,8 @@
 
   --color-azul-calendar: var(--raw-azul-calendar);
 
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
 
   --shadow-suave: 0 1px 2px rgb(44 76 59 / 0.04), 0 12px 32px -12px rgb(44 76 59 / 0.14);
   --shadow-elevada: 0 2px 6px rgb(44 76 59 / 0.05), 0 32px 64px -24px rgb(44 76 59 / 0.30);

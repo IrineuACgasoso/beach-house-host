@@ -16,8 +16,8 @@ export default function CheckInOut({ dataInicio, dataFim }) {
             campo.ativo ? 'bg-onda-clara/60' : 'bg-white'
           }`}
         >
-          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{campo.rotulo}</span>
-          <span className={`text-sm font-semibold ${campo.data ? 'text-verde-casa' : 'text-slate-400'}`}>
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-600">{campo.rotulo}</span>
+          <span className={`text-sm font-semibold ${campo.data ? 'text-verde-casa' : 'text-slate-600'}`}>
             {campo.data ? dateToBrazilianString(campo.data) : campo.vazio}
           </span>
         </div>

@@ -87,12 +87,16 @@ O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `s
 
 **Ação sua:** ver "Checklist de deploy da Etapa 4" no fim do arquivo.
 
-### ⬜ Etapa 5 — Performance e SEO
-- [ ] Imagens em WebP/AVIF com tamanhos responsivos (`srcset`), lazy-load e placeholder borrado.
-- [ ] Open Graph + Twitter cards (preview bonito no WhatsApp), favicon/manifest.
-- [ ] Schema.org `VacationRental`, `sitemap.xml`, `robots.txt`.
-- [ ] Meta: Lighthouse ≥ 90 em todas as categorias no celular.
-- [ ] Analytics (Vercel Analytics) + evento de conversão no envio do pedido.
+### ✅ Etapa 5 — Performance e SEO
+- [x] Fotos em WebP com até 4 tamanhos (`srcset`), lazy-load e miniatura borrada, geradas no build a partir dos originais em `src/assets/galeria`.
+- [x] Foto de abertura e fontes pré-carregadas; fontes servidas pelo próprio site (sem Google Fonts).
+- [x] Open Graph + Twitter card (`public/og.jpg`), ícones e manifest.
+- [x] Schema.org `VacationRental` (sem preço nem avaliações), `sitemap.xml` e `robots.txt`, gerados por `vite/seo.js`.
+- [x] Lighthouse no celular, em servidor local: performance 98–99, acessibilidade 100, boas práticas 100, SEO 100.
+- [x] Vercel Analytics + evento `pedido_enviado` (liga no painel 🙋).
+- [ ] 🙋 Foto de abertura maior: a atual tem só 960×544 e fica suave em telas grandes. Ideal: 1920 px ou mais de largura.
+
+**Ação sua:** ver "Checklist de deploy da Etapa 5" no fim do arquivo.
 
 ### ⬜ Etapa 6 — Qualidade de código e DX
 - [ ] Remover configs mortas (`tailwind.config.js`, `postcss.config.js`, `autoprefixer`).
@@ -135,3 +139,11 @@ Sem estas variáveis o site funciona como antes; cada uma liga um recurso (detal
 3. **`RESEND_FROM_EMAIL`** (e `RESEND_REPLY_TO`): depois de verificar um domínio no Resend.
 4. **Limite por IP de verdade:** o do código conta por instância da função. Na Vercel, em *Firewall*, crie uma regra de *rate limit* para `/api/reservar`.
 5. Leia `public/privacidade.html` e confirme o texto (quem é o responsável pelos dados e por quanto tempo ficam guardados).
+
+---
+
+## Checklist de deploy da Etapa 5
+1. Na Vercel, abra o projeto → *Analytics* → *Enable*. Eventos personalizados (`pedido_enviado`) podem exigir plano pago; as visitas funcionam sem ele.
+2. Se usar domínio próprio, confira se ele é o domínio de produção na Vercel ou defina `SITE_URL`: canonical, prévia e sitemap usam esse endereço.
+3. Mande o link para você mesmo no WhatsApp e veja a prévia. Ela fica em cache: se aparecer a antiga, teste com `/?v=2` no fim.
+4. No Google Search Console, cadastre o site e envie `sitemap.xml`.

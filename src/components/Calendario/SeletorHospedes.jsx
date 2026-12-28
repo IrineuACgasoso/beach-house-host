@@ -48,7 +48,7 @@ export default function SeletorHospedes({ hospedes, onChange }) {
         }`}
       >
         <span className="flex flex-col gap-0.5">
-          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Hóspedes</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-600">Hóspedes</span>
           <span className="text-sm font-semibold text-verde-casa">{descreverHospedes(hospedes)}</span>
         </span>
         <ChevronDown className={`size-4 text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
@@ -60,7 +60,7 @@ export default function SeletorHospedes({ hospedes, onChange }) {
             <div key={chave} className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-slate-700">{rotulo}</p>
-                <p className="text-xs text-slate-400">{descricao}</p>
+                <p className="text-xs text-slate-500">{descricao}</p>
               </div>
               <div className="flex items-center gap-3">
                 <BotaoContador

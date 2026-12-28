@@ -47,7 +47,7 @@ export default function RegrasCasa() {
               index === regras.length - 1 ? 'sm:col-span-2 sm:flex-row sm:items-start' : ''
             }`}
           >
-            <span className="absolute right-6 top-5 font-display text-sm font-medium text-areia-casa tabular-nums">
+            <span className="absolute right-6 top-5 font-display text-sm font-medium text-areia-escura tabular-nums">
               {String(index + 1).padStart(2, '0')}
             </span>
             <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-verde-claro text-verde-casa">

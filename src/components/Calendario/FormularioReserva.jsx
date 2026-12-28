@@ -1,6 +1,7 @@
 // src/components/Calendario/FormularioReserva.jsx
 
 import { useRef, useState } from 'react';
+import { track } from '@vercel/analytics';
 import { ArrowLeft, Loader2, Send, CalendarDays, AlertCircle, Users } from 'lucide-react';
 import { enviarSolicitacaoReserva } from '../../services/agendaService';
 import { CHAVE_TURNSTILE } from '../../services/turnstile';
@@ -99,6 +100,7 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
       });
       setEnviado(resposta);
       avisar('Pedido enviado!');
+      track('pedido_enviado', { noites }); // conversão, sem dados pessoais
     } catch (error) {
       console.error('Erro ao enviar reserva', error);
       if (error.codigo === 'DATAS_INDISPONIVEIS' && onDatasIndisponiveis) {
@@ -138,7 +140,7 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
           <ArrowLeft className="size-5" />
         </button>
         <div>
-          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-casa">Quase lá</span>
+          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-escura">Quase lá</span>
           <h3 className="font-display text-2xl font-medium leading-tight text-verde-casa">Seus dados</h3>
         </div>
       </div>
@@ -149,7 +151,7 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
           <CalendarDays className="size-4 shrink-0" />
           <span>
             <strong>{inicioFormatado}</strong> → <strong>{fimFormatado}</strong>
-            <span className="text-verde-casa/60"> · {noites} {noites === 1 ? 'noite' : 'noites'}</span>
+            <span className="text-verde-casa/80"> · {noites} {noites === 1 ? 'noite' : 'noites'}</span>
           </span>
         </p>
         <p className="flex items-center gap-3">
@@ -202,7 +204,7 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
 
         <Campo
           id="observacoes"
-          rotulo={<>Observações <span className="font-normal text-slate-400">(opcional)</span></>}
+          rotulo={<>Observações <span className="font-normal text-slate-500">(opcional)</span></>}
           erro={errosCampos.observacoes}
         >
           <textarea

@@ -28,7 +28,7 @@ export default function GuiaCasa() {
                 aria-selected={ativa}
                 onClick={() => setAbaAtiva(id)}
                 className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                  ativa ? 'bg-verde-casa text-white shadow-md' : 'text-verde-casa/70 hover:text-verde-casa'
+                  ativa ? 'bg-verde-casa text-white shadow-md' : 'text-verde-casa/80 hover:text-verde-casa'
                 }`}
               >
                 <Icone className="size-4" />
