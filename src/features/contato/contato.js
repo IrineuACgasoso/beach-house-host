@@ -1,26 +1,24 @@
 // Dados de contato centralizados (usados pelo botão flutuante, pelo widget de reserva e pelo rodapé).
-import { isoParaBrasileiro } from '../../../shared/datas.js';
-import { descreverHospedes, formatarMoeda } from '../../../shared/precos.js';
 
 // Código do país (55) + DDD + número, sem espaços ou traços.
 export const NUMERO_WHATSAPP = '5581992726069';
 
-export const MENSAGEM_PADRAO =
-  'Olá! Estava no site e gostaria de saber mais sobre o aluguel da Casa da Praia.';
+export const linkWhatsApp = (mensagem) => `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(mensagem)}`;
 
-export const linkWhatsApp = (mensagem = MENSAGEM_PADRAO) =>
-  `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(mensagem)}`;
-
-/** Mensagem pré-preenchida com as datas, hóspedes e valor escolhidos no site. */
-export function mensagemReserva({ dataInicio, dataFim, hospedes, orcamento }) {
-  if (!dataInicio || !dataFim || !orcamento) return MENSAGEM_PADRAO;
-  const { noites, total } = orcamento;
+/**
+ * Mensagem pré-preenchida com as datas, hóspedes e valor escolhidos no site (sem datas, a padrão).
+ * Sai no idioma do hóspede, para ele entender o que está enviando.
+ *   i: objeto devolvido por useIdioma()
+ */
+export function mensagemReserva({ dataInicio, dataFim, hospedes, orcamento }, i) {
+  const { contato } = i.t;
+  if (!dataInicio || !dataFim || !orcamento) return contato.mensagem;
   return [
-    'Olá! Vi a Casa 210 no site e gostaria de reservar:',
-    `📅 ${isoParaBrasileiro(dataInicio)} a ${isoParaBrasileiro(dataFim)} (${noites} ${noites === 1 ? 'noite' : 'noites'})`,
-    `👥 ${descreverHospedes(hospedes)}`,
-    `💰 Total estimado: ${formatarMoeda(total)}`,
+    contato.reservar,
+    `📅 ${i.data(dataInicio)} ${contato.a} ${i.data(dataFim)} (${i.comum.noites(orcamento.noites)})`,
+    `👥 ${i.hospedes(hospedes)}`,
+    `💰 ${i.comum.totalEstimado}: ${i.moeda(orcamento.total)}`,
     '',
-    'As datas estão disponíveis?',
+    contato.disponiveis,
   ].join('\n');
 }

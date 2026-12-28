@@ -1,10 +1,12 @@
-import { dataParaIso, isoParaBrasileiro } from '../../../shared/datas.js';
+import { dataParaIso } from '../../../shared/datas.js';
+import { useIdioma } from '../../i18n/IdiomaContext';
 
 // Caixa estilo "Chegada | Saída" — sempre visível, com placeholders antes da seleção.
 export default function CheckInOut({ dataInicio, dataFim }) {
+  const { t: { reserva: t }, data } = useIdioma();
   const campos = [
-    { rotulo: 'Check-in', data: dataInicio, vazio: 'Adicionar data', ativo: !dataInicio },
-    { rotulo: 'Check-out', data: dataFim, vazio: dataInicio ? 'Escolha a saída' : 'Adicionar data', ativo: dataInicio && !dataFim },
+    { rotulo: t.checkIn, data: dataInicio, vazio: t.adicionarData, ativo: !dataInicio },
+    { rotulo: t.checkOut, data: dataFim, vazio: dataInicio ? t.escolhaSaida : t.adicionarData, ativo: dataInicio && !dataFim },
   ];
 
   return (
@@ -18,7 +20,7 @@ export default function CheckInOut({ dataInicio, dataFim }) {
         >
           <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-600">{campo.rotulo}</span>
           <span className={`text-sm font-semibold ${campo.data ? 'text-verde-casa' : 'text-slate-600'}`}>
-            {campo.data ? isoParaBrasileiro(dataParaIso(campo.data)) : campo.vazio}
+            {campo.data ? data(dataParaIso(campo.data)) : campo.vazio}
           </span>
         </div>
       ))}

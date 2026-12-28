@@ -1,25 +1,27 @@
 import { useState } from 'react';
 import { Compass, Utensils } from 'lucide-react';
 import CabecalhoSecao from '../../ui/CabecalhoSecao';
+import { useIdioma } from '../../i18n/IdiomaContext';
 import DicasLocais from './DicasLocais';
 import Gastronomia from './Gastronomia';
 
 const ABAS = [
-  { id: 'DICAS', rotulo: 'Dicas', icone: Compass },
-  { id: 'GASTRONOMIA', rotulo: 'Gastronomia', icone: Utensils },
+  { id: 'DICAS', chave: 'dicas', icone: Compass },
+  { id: 'GASTRONOMIA', chave: 'gastronomia', icone: Utensils },
 ];
 
 export default function GuiaCasa() {
+  const { guia: t } = useIdioma().t;
   const [abaAtiva, setAbaAtiva] = useState('DICAS');
 
   return (
     <section id="guia" className="flex flex-col gap-8">
       <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-        <CabecalhoSecao sobretitulo="Guia local" titulo="Dicas da Casa 210" />
+        <CabecalhoSecao sobretitulo={t.sobretitulo} titulo={t.titulo} />
 
         {/* Seletor de abas */}
         <div role="tablist" className="inline-flex self-start rounded-full bg-white p-1 shadow-suave ring-1 ring-verde-casa/5 sm:self-auto">
-          {ABAS.map(({ id, rotulo, icone: Icone }) => {
+          {ABAS.map(({ id, chave, icone: Icone }) => {
             const ativa = abaAtiva === id;
             return (
               <button
@@ -32,7 +34,7 @@ export default function GuiaCasa() {
                 }`}
               >
                 <Icone className="size-4" />
-                {rotulo}
+                {t[chave]}
               </button>
             );
           })}

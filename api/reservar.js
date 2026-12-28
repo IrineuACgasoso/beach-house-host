@@ -1,15 +1,16 @@
 // api/reservar.js
 // POST { nome, email, telefone, observacoes, dataInicio: 'AAAA-MM-DD', dataFim: 'AAAA-MM-DD',
-//        hospedes: { adultos, criancas, bebes }, consentimento: true, totalEstimado?, turnstileToken?, website }
+//        hospedes: { adultos, criancas, bebes }, consentimento: true, idioma?: 'pt'|'en'|'es', totalEstimado?, turnstileToken?, website }
 //
 // 1. Valida tudo no servidor (o front nunca é confiável): contato, datas, mínimo de noites e capacidade.
-// 2. Recalcula o orçamento com shared/casa.js — o valor do navegador nunca é usado. Se o total que o
+// 2. Recalcula o orçamento com os preços em vigor (api/_lib/casa.js) — o valor do navegador nunca é usado. Se o total que o
 //    hóspede viu for diferente (página aberta antes de uma mudança de preço), responde 409.
 // 3. Confere na agenda se as noites continuam livres (409 se não).
 // 4. Cria o evento como SOLICITAÇÃO pendente, com hóspedes e valores.
 // 5. Avisa o anfitrião (e o hóspede, se houver domínio de e-mail) — se falhar, o pedido continua válido.
 // Antes de tudo isso: honeypot, limite por IP e Turnstile barram robôs.
 import { credenciaisGooglePresentes, listarEventos, inserirEvento } from './_lib/google.js';
+import { casaAtual, configuracaoPublica } from './_lib/casa.js';
 import { gerarTemplateEmailReserva } from './_lib/templateEmail.js';
 import { gerarEmailHospede } from './_lib/emailHospede.js';
 import { enviarEmail, podeEscreverAoHospede } from './_lib/email.js';
@@ -21,7 +22,10 @@ import { validarPedidoReserva } from '../shared/validacao.js';
 import { numeroComPais } from '../shared/telefone.js';
 import { VERSAO_POLITICA } from '../shared/privacidade.js';
 import { calcularOrcamento, descreverHospedes, formatarMoeda } from '../shared/precos.js';
+import { normalizarIdioma } from '../shared/idiomas.js';
+import { textosComuns } from '../shared/textos.js';
 
+const NOME_IDIOMA = { en: 'inglês', es: 'espanhol' }; // português não precisa de aviso
 const COR_PENDENTE = '5'; // "Banana" (amarelo) no Google Agenda
 
 function lerCorpo(req) {
@@ -48,6 +52,7 @@ async function notificarAnfitriao(dados, orcamento, idEvento) {
     html: gerarTemplateEmailReserva({
       ...dados,
       orcamento,
+      idiomaHospede: NOME_IDIOMA[dados.idioma],
       linkWhatsAppDoCliente: `https://wa.me/${numeroComPais(dados.telefone)}`,
       linkDecisao: linkDecisao(idEvento),
     }),
@@ -60,7 +65,7 @@ async function avisarHospede(dados, orcamento) {
   const { assunto, html } = gerarEmailHospede('recebido', {
     ...dados,
     orcamento,
-    hospedesTexto: descreverHospedes(dados.hospedes),
+    hospedesTexto: descreverHospedes(dados.hospedes, dados.idioma),
   });
   await enviarEmail({ para: dados.email, assunto, html, responderPara: process.env.RESEND_REPLY_TO });
   return true;
@@ -72,14 +77,17 @@ export default async function handler(req, res) {
     return res.status(405).json({ erro: 'Método não permitido' });
   }
 
+  const corpo = lerCorpo(req);
+  const idioma = normalizarIdioma(corpo?.idioma);
+  const mensagens = textosComuns(idioma).api;
+
   if (!credenciaisGooglePresentes()) {
     console.error('❌ Credenciais do Google ausentes.');
-    return res.status(500).json({ erro: 'Falha na configuração do servidor.' });
+    return res.status(500).json({ erro: mensagens.configuracao });
   }
 
-  const corpo = lerCorpo(req);
   if (!corpo || typeof corpo !== 'object') {
-    return res.status(400).json({ erro: 'Requisição inválida.' });
+    return res.status(400).json({ erro: mensagens.invalida });
   }
 
   // Honeypot: campo invisível que só robôs preenchem. Fingimos sucesso e não fazemos nada.
@@ -90,35 +98,45 @@ export default async function handler(req, res) {
   const ip = ipDaRequisicao(req);
   if (passouDoLimite(ip)) {
     return res.status(429).json({
-      erro: 'Muitas tentativas em pouco tempo. Aguarde alguns minutos ou fale com a gente pelo WhatsApp.',
+      erro: mensagens.limite,
       codigo: 'MUITAS_TENTATIVAS',
     });
   }
 
-  const { ok, erros, dados } = validarPedidoReserva(corpo, { hoje: hojeIso() });
+  let casa;
+  try {
+    casa = await casaAtual();
+  } catch (error) {
+    console.error('❌ Preços indisponíveis:', error.message);
+    return res.status(502).json({ erro: mensagens.registro });
+  }
+
+  const { ok, erros, dados: validados } = validarPedidoReserva(corpo, { hoje: hojeIso(), casa, idioma });
+  const dados = { ...validados, idioma };
   if (!ok) {
-    return res.status(400).json({ erro: 'Confira os dados do formulário.', codigo: 'DADOS_INVALIDOS', campos: erros });
+    return res.status(400).json({ erro: mensagens.dados, codigo: 'DADOS_INVALIDOS', campos: erros });
   }
 
   try {
     if (!(await verificarTurnstile(corpo.turnstileToken, ip))) {
       return res.status(403).json({
-        erro: 'Não conseguimos confirmar que você não é um robô. Tente enviar de novo.',
+        erro: mensagens.robo,
         codigo: 'VERIFICACAO_FALHOU',
       });
     }
   } catch (error) {
     console.error('❌ Turnstile fora do ar:', error.message);
-    return res.status(503).json({ erro: 'A verificação de segurança está fora do ar. Tente em instantes ou chame no WhatsApp.' });
+    return res.status(503).json({ erro: mensagens.verificacaoForaDoAr });
   }
 
-  const orcamento = calcularOrcamento(dados);
+  const orcamento = calcularOrcamento(dados, casa);
   const totalEstimado = corpo.totalEstimado;
   if (typeof totalEstimado === 'number' && totalEstimado !== orcamento.total) {
     return res.status(409).json({
-      erro: `Os valores dessas datas foram atualizados (total atual: ${formatarMoeda(orcamento.total)}). Recarregue a página para conferir.`,
+      erro: mensagens.precoAlterado(formatarMoeda(orcamento.total, idioma)),
       codigo: 'PRECO_ALTERADO',
       total: orcamento.total,
+      casa: configuracaoPublica(casa), // o site atualiza a tela sem recarregar
     });
   }
 
@@ -129,7 +147,7 @@ export default async function handler(req, res) {
     const ocupadas = eventosParaDatasOcupadas(eventos);
     if (intervaloConflita(dados.dataInicio, dados.dataFim, ocupadas)) {
       return res.status(409).json({
-        erro: 'Essas datas acabaram de ficar indisponíveis. Escolha outro período.',
+        erro: mensagens.indisponiveis,
         codigo: 'DATAS_INDISPONIVEIS',
       });
     }
@@ -143,6 +161,7 @@ export default async function handler(req, res) {
         `💰 Total estimado: ${formatarMoeda(orcamento.total)}`,
         `📞 WhatsApp: ${dados.telefone}`,
         `✉️ E-mail: ${dados.email}`,
+        ...(NOME_IDIOMA[idioma] ? [`🌐 Usou o site em ${NOME_IDIOMA[idioma]}`] : []),
         `📝 Obs: ${dados.observacoes || 'Nenhuma'}`,
         `🔒 Aceitou a política de privacidade (versão ${VERSAO_POLITICA})`,
         '',
@@ -160,6 +179,10 @@ export default async function handler(req, res) {
           telefone: dados.telefone,
           hospedes: descreverHospedes(dados.hospedes),
           total: formatarMoeda(orcamento.total),
+          // Para escrever ao hóspede no idioma dele ao confirmar ou recusar
+          idioma,
+          grupo: JSON.stringify(dados.hospedes),
+          valorTotal: String(orcamento.total),
         },
       },
     });
@@ -167,7 +190,7 @@ export default async function handler(req, res) {
     console.log(`✅ Solicitação criada: ${dados.dataInicio} → ${dados.dataFim}`);
   } catch (error) {
     console.error('❌ Erro ao registrar a solicitação:', error.message);
-    return res.status(502).json({ erro: 'Não conseguimos registrar seu pedido agora. Tente novamente em instantes.' });
+    return res.status(502).json({ erro: mensagens.registro });
   }
 
   // A partir daqui o pedido já existe: falha no e-mail não pode virar erro para o hóspede.

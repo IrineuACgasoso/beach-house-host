@@ -2,13 +2,15 @@ import { BedDouble, Bath, Plus } from 'lucide-react';
 import CabecalhoSecao from '../../ui/CabecalhoSecao';
 import Cartao from '../../ui/Cartao';
 import Foto from '../../ui/Foto';
-import { QUARTOS } from '../../data/conteudo';
+import { useIdioma } from '../../i18n/IdiomaContext';
 import { FOTOS_POR_ID } from '../../data/fotos';
 
 export default function Quartos() {
+  const { t: { quartos: t }, conteudo: { QUARTOS } } = useIdioma();
+
   return (
     <section id="quartos" className="flex flex-col gap-8">
-      <CabecalhoSecao sobretitulo="Quartos" titulo="Onde você vai dormir" />
+      <CabecalhoSecao sobretitulo={t.sobretitulo} titulo={t.titulo} />
 
       {/* Celular: carrossel; telas maiores: grade */}
       <ul className="no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0">
@@ -19,7 +21,7 @@ export default function Quartos() {
           >
             <Foto
               foto={FOTOS_POR_ID[foto]}
-              alt={`${nome}: ${camas.join(' e ')}`}
+              alt={`${nome}: ${camas.join(t.juntar)}`}
               sizes={
                 indice === 0
                   ? '(min-width: 1024px) 700px, (min-width: 640px) 100vw, 78vw'
@@ -37,7 +39,7 @@ export default function Quartos() {
                 ))}
                 {suite && (
                   <li className="inline-flex items-center gap-1.5">
-                    <Bath className="size-4 text-onda-casa" /> Banheiro privativo
+                    <Bath className="size-4 text-onda-casa" /> {t.banheiro}
                   </li>
                 )}
                 {extra && (

@@ -1,23 +1,24 @@
 import CabecalhoSecao from '../../ui/CabecalhoSecao';
 import Cartao from '../../ui/Cartao';
 import Comodidades from './Comodidades';
-import { QUARTOS } from '../../data/conteudo';
+import { useIdioma } from '../../i18n/IdiomaContext';
 import { CASA } from '../../../shared/casa.js';
 
-const numeros = [
-  { valor: String(CASA.capacidade.maxHospedes), rotulo: 'Hóspedes' },
-  { valor: String(QUARTOS.length), rotulo: 'Quartos' },
-  { valor: String(QUARTOS.filter((q) => q.suite).length), rotulo: 'Suítes' },
-  { valor: '<100m', rotulo: 'Da praia' },
-];
-
 export default function InfoCasa() {
+  const { t: { casa: t }, conteudo: { QUARTOS } } = useIdioma();
+  const numeros = [
+    { valor: String(CASA.capacidade.maxHospedes), rotulo: t.hospedes },
+    { valor: String(QUARTOS.length), rotulo: t.quartos },
+    { valor: String(QUARTOS.filter((q) => q.suite).length), rotulo: t.suites },
+    { valor: '<100m', rotulo: t.daPraia },
+  ];
+
   return (
     <section id="casa" className="flex flex-col gap-10">
       <CabecalhoSecao
-        sobretitulo="Sobre a casa"
-        titulo="Feita para dias leves à beira-mar"
-        descricao="Aproveite dias inesquecíveis em nossa casa de praia personalizada. Um ambiente amplo, perfeito para descansar com a família, curtir uma piscina e relaxar ao som do mar. Localizada em uma região tranquila e de fácil acesso."
+        sobretitulo={t.sobretitulo}
+        titulo={t.titulo}
+        descricao={t.descricao}
       />
 
       {/* Números em destaque */}

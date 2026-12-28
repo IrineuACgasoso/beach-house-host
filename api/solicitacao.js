@@ -10,6 +10,8 @@ import { enviarEmail, podeEscreverAoHospede } from './_lib/email.js';
 import { gerarEmailHospede } from './_lib/emailHospede.js';
 import { escaparHtml, VERDE, AREIA } from './_lib/templateEmail.js';
 import { isoParaBrasileiro } from '../shared/datas.js';
+import { formatarData, normalizarIdioma } from '../shared/idiomas.js';
+import { descreverHospedes, formatarMoeda } from '../shared/precos.js';
 import { numeroComPais } from '../shared/telefone.js';
 
 const COR_CONFIRMADA = '10'; // "Basil" (verde) no Google Agenda
@@ -52,6 +54,24 @@ function lerParametros(req) {
   return req.body ?? {};
 }
 
+// Mensagens prontas para o WhatsApp, no idioma em que o hóspede usou o site.
+const MENSAGENS = {
+  pt: {
+    confirmar: (nome, de, ate) => `Olá, ${nome}! Sua reserva na Casa 210 de ${de} a ${ate} está confirmada. 🎉`,
+    recusar: (nome, de, ate) => `Olá, ${nome}! Infelizmente não conseguimos confirmar a Casa 210 de ${de} a ${ate}. Quer tentar outras datas?`,
+  },
+  en: {
+    confirmar: (nome, de, ate) => `Hi, ${nome}! Your booking at Casa 210 from ${de} to ${ate} is confirmed. 🎉`,
+    recusar: (nome, de, ate) => `Hi, ${nome}! Unfortunately we can't confirm Casa 210 from ${de} to ${ate}. Would you like to try other dates?`,
+  },
+  es: {
+    confirmar: (nome, de, ate) => `¡Hola, ${nome}! Tu reserva en Casa 210 del ${de} al ${ate} está confirmada. 🎉`,
+    recusar: (nome, de, ate) => `¡Hola, ${nome}! Lamentablemente no podemos confirmar Casa 210 del ${de} al ${ate}. ¿Quieres probar otras fechas?`,
+  },
+};
+const mensagem = (tipo, p) =>
+  MENSAGENS[p.idioma][tipo](p.nome, formatarData(p.dataInicio, p.idioma), formatarData(p.dataFim, p.idioma));
+
 const naoExisteMais = (erro) => [404, 410].includes(Number(erro?.status ?? erro?.code));
 
 /** Dados do pedido guardados no evento, ou null se ele já foi apagado. */
@@ -71,6 +91,9 @@ async function buscarPedido(id) {
     email: dados.email || '',
     hospedesTexto: dados.hospedes || '',
     totalTexto: dados.total || '',
+    idioma: normalizarIdioma(dados.idioma),
+    grupo: dados.grupo ? JSON.parse(dados.grupo) : null,
+    valorTotal: Number(dados.valorTotal) || null,
     dataInicio: evento.start?.date,
     dataFim: evento.end?.date,
     // Se o anfitrião já renomeou o evento à mão, a decisão é dele: os botões não mexem mais nele.
@@ -99,7 +122,11 @@ function botaoWhatsApp(p, mensagem) {
 async function avisarPorEmail(tipo, pedido) {
   if (!podeEscreverAoHospede() || !pedido.email) return false;
   try {
-    const { assunto, html } = gerarEmailHospede(tipo, pedido);
+    const { assunto, html } = gerarEmailHospede(tipo, {
+      ...pedido,
+      hospedesTexto: pedido.grupo ? descreverHospedes(pedido.grupo, pedido.idioma) : pedido.hospedesTexto,
+      totalTexto: pedido.valorTotal ? formatarMoeda(pedido.valorTotal, pedido.idioma) : pedido.totalTexto,
+    });
     await enviarEmail({ para: pedido.email, assunto, html, responderPara: process.env.RESEND_REPLY_TO });
     return true;
   } catch (erro) {
@@ -140,7 +167,7 @@ export default async function handler(req, res) {
       const enviado = await avisarPorEmail('confirmado', pedido);
       return responder(res, 200, 'Reserva confirmada ✅', `${resumo(pedido)}${textoEmail(enviado)}${botaoWhatsApp(
         pedido,
-        `Olá, ${pedido.nome}! Sua reserva na Casa 210 de ${periodo(pedido)} está confirmada. 🎉`
+        mensagem('confirmar', pedido)
       )}`);
     }
 
@@ -149,7 +176,7 @@ export default async function handler(req, res) {
       const enviado = await avisarPorEmail('recusado', pedido);
       return responder(res, 200, 'Pedido recusado', `<p>O evento foi apagado e as datas de ${periodo(pedido)} estão livres de novo.</p>${textoEmail(enviado)}${botaoWhatsApp(
         pedido,
-        `Olá, ${pedido.nome}! Infelizmente não conseguimos confirmar a Casa 210 de ${periodo(pedido)}. Quer tentar outras datas?`
+        mensagem('recusar', pedido)
       )}`);
     }
 

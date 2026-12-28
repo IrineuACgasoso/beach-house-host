@@ -3,6 +3,7 @@
 // Os valores vêm de shared/casa.js; toda função aceita uma `casa` alternativa (usado nos testes).
 import { CASA } from './casa.js';
 import { somarDias, contarNoites } from './datas.js';
+import { textosComuns } from './textos.js';
 
 const doisDigitos = (n) => String(n).padStart(2, '0');
 
@@ -80,7 +81,8 @@ export function diariaAPartirDe(casa = CASA) {
 }
 
 /** Converte e valida a escolha de hóspedes. Devolve os números normalizados e um erro (ou null). */
-export function validarHospedes(hospedes, casa = CASA) {
+export function validarHospedes(hospedes, casa = CASA, idioma) {
+  const mensagens = textosComuns(idioma).validacao;
   const inteiro = (valor) => (Number.isInteger(valor) ? valor : NaN);
   const adultos = inteiro(hospedes?.adultos);
   const criancas = inteiro(hospedes?.criancas ?? 0);
@@ -89,34 +91,33 @@ export function validarHospedes(hospedes, casa = CASA) {
   const { maxHospedes, maxBebes } = casa.capacidade;
 
   if ([adultos, criancas, bebes].some(Number.isNaN) || criancas < 0 || bebes < 0) {
-    return { hospedes: normalizados, erro: 'Informe o número de hóspedes.' };
+    return { hospedes: normalizados, erro: mensagens.hospedes };
   }
-  if (adultos < 1) return { hospedes: normalizados, erro: 'É preciso pelo menos 1 adulto.' };
+  if (adultos < 1) return { hospedes: normalizados, erro: mensagens.adulto };
   if (adultos + criancas > maxHospedes) {
-    return { hospedes: normalizados, erro: `A casa acomoda no máximo ${maxHospedes} hóspedes.` };
+    return { hospedes: normalizados, erro: mensagens.capacidade(maxHospedes) };
   }
   if (bebes > maxBebes) {
-    return { hospedes: normalizados, erro: `Aceitamos no máximo ${maxBebes} ${maxBebes === 1 ? 'bebê' : 'bebês'}.` };
+    return { hospedes: normalizados, erro: mensagens.bebes(maxBebes) };
   }
   return { hospedes: normalizados, erro: null };
 }
 
-const plural = (n, singular, pluralTexto) => `${n} ${n === 1 ? singular : pluralTexto}`;
-
 /** "2 adultos, 1 criança, 1 bebê" */
-export function descreverHospedes({ adultos = 0, criancas = 0, bebes = 0 } = {}) {
+export function descreverHospedes({ adultos = 0, criancas = 0, bebes = 0 } = {}, idioma) {
+  const t = textosComuns(idioma);
   return [
-    plural(adultos, 'adulto', 'adultos'),
-    criancas > 0 && plural(criancas, 'criança', 'crianças'),
-    bebes > 0 && plural(bebes, 'bebê', 'bebês'),
+    t.adultos(adultos),
+    criancas > 0 && t.criancas(criancas),
+    bebes > 0 && t.bebes(bebes),
   ]
     .filter(Boolean)
     .join(', ');
 }
 
-/** 1800 -> "R$ 1.800" (sem centavos quando o valor é inteiro). */
-export function formatarMoeda(valor) {
-  return new Intl.NumberFormat('pt-BR', {
+/** 1800 -> "R$ 1.800" (sem centavos quando o valor é inteiro); em inglês, "R$1,800". */
+export function formatarMoeda(valor, idioma) {
+  return new Intl.NumberFormat(idioma === 'en' ? 'en-US' : 'pt-BR', {
     style: 'currency',
     currency: 'BRL',
     minimumFractionDigits: Number.isInteger(valor) ? 0 : 2,

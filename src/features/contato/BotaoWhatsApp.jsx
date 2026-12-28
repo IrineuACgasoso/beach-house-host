@@ -1,21 +1,23 @@
 import { linkWhatsApp, mensagemReserva } from './contato';
 import { useReserva } from '../reserva/ReservaContext';
+import { useIdioma } from '../../i18n/IdiomaContext';
 
 export default function BotaoWhatsApp() {
+  const i = useIdioma();
   // Com datas escolhidas, a mensagem já vai com datas, hóspedes e valor.
   const { dataInicio, dataFim, hospedes, orcamento } = useReserva();
 
   return (
     <a
-      href={linkWhatsApp(mensagemReserva({ dataInicio, dataFim, hospedes, orcamento }))}
+      href={linkWhatsApp(mensagemReserva({ dataInicio, dataFim, hospedes, orcamento }, i))}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Falar no WhatsApp"
+      aria-label={i.t.contato.falar}
       className="group fixed bottom-24 right-5 z-40 flex items-center gap-3 md:right-8 lg:bottom-8"
     >
       {/* Rótulo que aparece no hover (desktop) */}
       <span className="pointer-events-none hidden translate-x-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-verde-casa opacity-0 shadow-suave ring-1 ring-verde-casa/10 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100 md:block">
-        Fale conosco
+        {i.t.contato.fale}
       </span>
 
       <span className="relative grid size-14 place-items-center rounded-full bg-[#25D366] text-white shadow-xl shadow-[#25D366]/30 transition-transform duration-300 group-hover:scale-105 md:size-16">

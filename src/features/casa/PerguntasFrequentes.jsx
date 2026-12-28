@@ -1,13 +1,15 @@
 import { ChevronDown } from 'lucide-react';
 import CabecalhoSecao from '../../ui/CabecalhoSecao';
 import Cartao from '../../ui/Cartao';
-import { PERGUNTAS } from '../../data/conteudo';
+import { useIdioma } from '../../i18n/IdiomaContext';
 import { linkWhatsApp } from '../contato/contato';
 
 export default function PerguntasFrequentes() {
+  const { t: { duvidas: t, contato }, conteudo: { PERGUNTAS } } = useIdioma();
+
   return (
     <section id="duvidas" className="flex flex-col gap-8">
-      <CabecalhoSecao sobretitulo="Dúvidas" titulo="Perguntas frequentes" />
+      <CabecalhoSecao sobretitulo={t.sobretitulo} titulo={t.titulo} />
       <Cartao className="divide-y divide-verde-claro px-6">
         {PERGUNTAS.map(({ pergunta, resposta }) => (
           <details key={pergunta} className="group">
@@ -20,14 +22,14 @@ export default function PerguntasFrequentes() {
         ))}
       </Cartao>
       <p className="text-sm text-slate-600">
-        Não achou sua resposta?{' '}
+        {t.naoAchou}{' '}
         <a
-          href={linkWhatsApp()}
+          href={linkWhatsApp(contato.mensagem)}
           target="_blank"
           rel="noopener noreferrer"
           className="font-semibold text-verde-casa underline underline-offset-4"
         >
-          Pergunte no WhatsApp
+          {t.pergunte}
         </a>
       </p>
     </section>

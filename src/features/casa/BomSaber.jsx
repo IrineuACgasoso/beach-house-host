@@ -2,43 +2,35 @@ import { Clock, Users, Wallet, CalendarX } from 'lucide-react';
 import CabecalhoSecao from '../../ui/CabecalhoSecao';
 import Cartao from '../../ui/Cartao';
 import { CASA } from '../../../shared/casa.js';
-import { POLITICAS } from '../../data/conteudo';
-
-const { horarios, capacidade, minimoNoites } = CASA;
-
-// '15:00' → '15h' (mesmo formato do widget de reserva)
-const hora = (horario) => horario.replace(/:00$/, 'h');
-
-const blocos = [
-  {
-    icone: Clock,
-    titulo: 'Chegada e saída',
-    linhas: [`Check-in a partir das ${hora(horarios.checkIn)}`, `Check-out até as ${hora(horarios.checkOut)}`],
-  },
-  {
-    icone: Users,
-    titulo: 'Estadia',
-    linhas: [
-      `Até ${capacidade.maxHospedes} hóspedes`,
-      `Mínimo de ${minimoNoites} ${minimoNoites === 1 ? 'noite' : 'noites'} (pode ser maior em feriados e na alta temporada)`,
-    ],
-  },
-  {
-    icone: Wallet,
-    titulo: 'Pagamento',
-    linhas: ['Nada é cobrado pelo site', POLITICAS.sinal ?? 'Sinal e forma de pagamento são combinados antes da confirmação'],
-  },
-  {
-    icone: CalendarX,
-    titulo: 'Cancelamento',
-    linhas: [POLITICAS.cancelamento ?? 'Consulte as condições com a gente antes de confirmar a reserva'],
-  },
-];
+import { useIdioma } from '../../i18n/IdiomaContext';
+import { useReserva } from '../reserva/ReservaContext';
 
 export default function BomSaber() {
+  const { t: { bomSaber: t }, comum, hora, conteudo: { POLITICAS } } = useIdioma();
+  const { casa } = useReserva(); // o mínimo de noites pode vir da planilha
+  const { horarios, capacidade } = CASA;
+
+  const blocos = [
+    {
+      icone: Clock,
+      titulo: t.horarios,
+      linhas: [t.checkIn(hora(horarios.checkIn)), t.checkOut(hora(horarios.checkOut))],
+    },
+    {
+      icone: Users,
+      titulo: t.estadia,
+      linhas: [
+        t.capacidade(capacidade.maxHospedes),
+        casa ? t.minimo(comum.noites(casa.minimoNoites)) : t.minimoVariavel,
+      ],
+    },
+    { icone: Wallet, titulo: t.pagamento, linhas: [t.semCobranca, POLITICAS.sinal ?? t.sinalPadrao] },
+    { icone: CalendarX, titulo: t.cancelamento, linhas: [POLITICAS.cancelamento ?? t.cancelamentoPadrao] },
+  ];
+
   return (
     <section id="bom-saber" className="flex flex-col gap-8">
-      <CabecalhoSecao sobretitulo="Antes de reservar" titulo="Bom saber" />
+      <CabecalhoSecao sobretitulo={t.sobretitulo} titulo={t.titulo} />
       <Cartao as="dl" className="grid gap-x-8 gap-y-7 p-6 sm:grid-cols-2 sm:p-8">
         {blocos.map(({ icone: Icone, titulo, linhas }) => (
           <div key={titulo}>

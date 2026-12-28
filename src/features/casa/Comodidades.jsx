@@ -1,16 +1,17 @@
 import { useRef } from 'react';
 import { Waves, Snowflake, Wifi, ShieldCheck, Check, X } from 'lucide-react';
 import Botao from '../../ui/Botao';
-import { COMODIDADES } from '../../data/conteudo';
+import { useIdioma } from '../../i18n/IdiomaContext';
 
 const ICONES = { lazer: Waves, conforto: Snowflake, internet: Wifi, seguranca: ShieldCheck };
 
-const destaques = COMODIDADES.flatMap(({ icone, itens }) =>
-  itens.filter((item) => item.destaque).map((item) => ({ ...item, icone }))
-);
-const total = COMODIDADES.reduce((soma, { itens }) => soma + itens.length, 0);
-
 export default function Comodidades() {
+  const { t: { comodidades: t }, conteudo: { COMODIDADES } } = useIdioma();
+  const destaques = COMODIDADES.flatMap(({ icone, itens }) =>
+    itens.filter((item) => item.destaque).map((item) => ({ ...item, icone }))
+  );
+  const total = COMODIDADES.reduce((soma, { itens }) => soma + itens.length, 0);
+
   // <dialog> nativo: já cuida do foco, do Esc e de deixar o fundo inerte.
   const modalRef = useRef(null);
 
@@ -25,7 +26,7 @@ export default function Comodidades() {
 
   return (
     <div>
-      <h3 className="mb-5 font-display text-xl font-medium text-verde-casa">O que o espaço oferece</h3>
+      <h3 className="mb-5 font-display text-xl font-medium text-verde-casa">{t.titulo}</h3>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {destaques.map(({ texto, icone }) => {
           const Icone = ICONES[icone];
@@ -48,7 +49,7 @@ export default function Comodidades() {
         onClick={abrir}
         className="mt-5"
       >
-        Mostrar todas as {total} comodidades
+        {t.mostrarTodas(total)}
       </Botao>
 
       <dialog
@@ -61,12 +62,12 @@ export default function Comodidades() {
         <div className="flex max-h-[85dvh] flex-col">
           <div className="flex items-center justify-between gap-4 border-b border-verde-claro px-6 py-4">
             <h2 id="titulo-comodidades" className="font-display text-xl font-medium text-verde-casa">
-              Todas as comodidades
+              {t.todas}
             </h2>
             <button
               type="button"
               onClick={fechar}
-              aria-label="Fechar"
+              aria-label={t.fechar}
               className="grid size-10 shrink-0 place-items-center rounded-full bg-verde-claro text-verde-casa transition-colors hover:bg-onda-clara"
             >
               <X className="size-5" />

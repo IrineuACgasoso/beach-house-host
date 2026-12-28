@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { hojeIso, somarDias } from '../shared/datas.js';
 import { CASA_SIMPLES } from './fixtures/casaTeste.js';
 
-const estado = { eventos: [], inseridos: [], consultas: [], falharGoogle: false, salvo: null };
+const estado = { eventos: [], inseridos: [], consultas: [], falharGoogle: false, salvo: null, planilha: null };
 
 mock.module(new URL('../api/_lib/google.js', import.meta.url).href, {
   exports: {
@@ -14,6 +14,10 @@ mock.module(new URL('../api/_lib/google.js', import.meta.url).href, {
       if (estado.falharGoogle) throw new Error('Google fora do ar');
       estado.consultas.push(intervalo);
       return estado.eventos;
+    },
+    lerPlanilha: async () => {
+      if (!estado.planilha) throw new Error('Planilha inacessível');
+      return estado.planilha;
     },
     inserirEvento: async (evento) => {
       estado.inseridos.push(evento);
@@ -47,6 +51,7 @@ mock.module(new URL('../shared/casa.js', import.meta.url).href, {
 
 const { default: reservar } = await import('../api/reservar.js');
 const { default: solicitacao } = await import('../api/solicitacao.js');
+const { casaAtual } = await import('../api/_lib/casa.js');
 const { default: disponibilidade } = await import('../api/disponibilidade.js');
 
 function respostaFalsa() {
@@ -91,8 +96,9 @@ beforeEach(() => {
   estado.consultas = [];
   estado.salvo = null;
   estado.falharGoogle = false;
+  estado.planilha = null;
   emailsEnviados = [];
-  for (const nome of ['RESEND_FROM_EMAIL', 'RESEND_REPLY_TO', 'TURNSTILE_SECRET_KEY', 'VERCEL_PROJECT_PRODUCTION_URL']) {
+  for (const nome of ['GOOGLE_SHEETS_ID', 'RESEND_FROM_EMAIL', 'RESEND_REPLY_TO', 'TURNSTILE_SECRET_KEY', 'VERCEL_PROJECT_PRODUCTION_URL']) {
     delete process.env[nome];
   }
   process.env.RESERVA_SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -329,4 +335,60 @@ test('solicitacao: avisa o hóspede por e-mail quando há domínio, e a falha n�
   assert.equal(res.statusCode, 200);
   assert.match(res.corpo, /ainda não foi avisado/);
   assert.match(estado.salvo.summary, /^✅/);
+});
+
+test('idioma: erros, e-mail e aviso de decisão saem no idioma do hóspede; o anfitrião lê em português', async () => {
+  const ruim = await chamar(reservar, pedido({ idioma: 'en', email: 'x' }));
+  assert.match(ruim.corpo.campos.email, /valid email/);
+  assert.match((await chamar(reservar, pedido({ idioma: 'xx', email: 'x' }))).corpo.campos.email, /e-mail válido/);
+
+  process.env.RESEND_FROM_EMAIL = 'Casa 210 <reservas@casa.exemplo>';
+  assert.equal((await chamar(reservar, pedido({ idioma: 'en' }))).statusCode, 201);
+  const aoAnfitriao = emailsEnviados.find((e) => e.to[0] === 'anfitriao@exemplo.com');
+  const aoHospede = emailsEnviados.find((e) => e.to[0] === 'maria@exemplo.com');
+  assert.match(aoAnfitriao.html, /usou o site em inglês/);
+  assert.match(aoAnfitriao.html, /Total estimado/);
+  assert.match(aoHospede.subject, /We received your booking request/);
+  assert.match(aoHospede.html, /2 adults, 1 infant/);
+  assert.match(aoHospede.html, /R\$1,600/);
+  assert.match(estado.inseridos[0].description, /2 adultos, 1 bebê/);
+
+  const [, link] = aoAnfitriao.html.match(/href="(https:\/\/casa\.exemplo\/api\/solicitacao[^"]+)"/);
+  const params = Object.fromEntries(new URL(link.replaceAll('&amp;', '&')).searchParams);
+  const res = await decidir({ ...params, acao: 'confirmar' });
+  assert.match(res.corpo, /Reserva confirmada/);
+  assert.match(res.corpo, /Your%20booking%20at%20Casa%20210/);
+  assert.match(emailsEnviados.at(-1).html, /Booking confirmed/);
+  assert.match(emailsEnviados.at(-1).html, /2 adults, 1 infant/);
+});
+
+const PLANILHA = [
+  [['Diária', 700], ['Taxa de limpeza', 0], ['Hóspedes incluídos', 4], ['Valor por hóspede extra', 50], ['Mínimo de noites', 2]],
+  [['Nome', 'De', 'Até', 'Diária', 'Mínimo']],
+];
+
+test('planilha: site e pedido usam os preços dela, e o 409 devolve os valores novos', async () => {
+  process.env.GOOGLE_SHEETS_ID = 'planilha-1';
+  estado.planilha = PLANILHA;
+  const publica = await chamar(disponibilidade, { method: 'GET' });
+  assert.equal(publica.corpo.casa.precos.diaria, 700);
+  assert.deepEqual(Object.keys(publica.corpo.casa).sort(), ['minimoNoites', 'precos', 'temporadas']);
+
+  const antigo = await chamar(reservar, pedido({ totalEstimado: 1600 }));
+  assert.equal(antigo.corpo.codigo, 'PRECO_ALTERADO');
+  assert.equal(antigo.corpo.casa.precos.diaria, 700);
+  assert.equal((await chamar(reservar, pedido({ totalEstimado: 2100 }))).statusCode, 201);
+  assert.ok((await chamar(reservar, pedido({ dataFim: somarDias(amanha, 1) }))).corpo.campos.datas, 'mínimo da planilha');
+});
+
+test('planilha com erro: nada de preço do código; sem leitura boa, responde 502', async () => {
+  process.env.GOOGLE_SHEETS_ID = 'planilha-2';
+  assert.equal((await chamar(disponibilidade, { method: 'GET' })).statusCode, 502);
+  assert.equal((await chamar(reservar, pedido())).statusCode, 502);
+  assert.equal(estado.inseridos.length, 0);
+
+  estado.planilha = PLANILHA;
+  assert.equal((await casaAtual(0)).precos.diaria, 700);
+  estado.planilha = [[['Diária', 'oitocentos']], []];
+  assert.equal((await casaAtual(120_000)).precos.diaria, 700, 'mantém a última leitura boa');
 });

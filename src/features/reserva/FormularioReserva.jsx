@@ -6,8 +6,9 @@ import { enviarSolicitacaoReserva } from './agendaService';
 import { CHAVE_TURNSTILE } from './turnstile';
 import { formatarTelefone } from '../../../shared/telefone.js';
 import { validarContato } from '../../../shared/validacao.js';
-import { URL_POLITICA } from '../../../shared/privacidade.js';
+import { urlPolitica } from '../../../shared/privacidade.js';
 import { useReserva } from './ReservaContext';
+import { useIdioma } from '../../i18n/IdiomaContext';
 import { useToast } from '../../ui/ToastContext';
 import Aviso from '../../ui/Aviso';
 import Botao from '../../ui/Botao';
@@ -17,7 +18,8 @@ import ResumoEstadia from './ResumoEstadia';
 import VerificacaoHumana from './VerificacaoHumana';
 
 export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndisponiveis }) {
-  const { periodo, hospedes, orcamento } = useReserva();
+  const { periodo, hospedes, orcamento, atualizarPrecos } = useReserva();
+  const { idioma, t: { formulario: t, enviado: tEnviado, reserva: tReserva } } = useIdioma();
   const [dataInicio, dataFim] = periodo;
   const { noites, total } = orcamento;
   const [formData, setFormData] = useState({
@@ -41,7 +43,7 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
     const novos = { ...formData, [nome]: valor };
     setFormData(novos);
     // Com o erro já na tela, ele some assim que o campo fica certo.
-    if (errosCampos[nome]) setErrosCampos((prev) => ({ ...prev, [nome]: validarContato(novos).erros[nome] }));
+    if (errosCampos[nome]) setErrosCampos((prev) => ({ ...prev, [nome]: validarContato(novos, idioma).erros[nome] }));
   };
 
   const handleInputChange = ({ target }) => mudarCampo(target.name, target.type === 'checkbox' ? target.checked : target.value);
@@ -57,7 +59,7 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
     if (!value.trim()) return;
     const novos = name === 'telefone' ? { ...formData, telefone: formatarTelefone(value) } : formData;
     setFormData(novos);
-    setErrosCampos((prev) => ({ ...prev, [name]: validarContato(novos).erros[name] }));
+    setErrosCampos((prev) => ({ ...prev, [name]: validarContato(novos, idioma).erros[name] }));
   };
 
   const mostrarErros = (erros) => {
@@ -70,11 +72,11 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
     e.preventDefault();
     setErroGeral(null);
 
-    const { erros } = validarContato(formData);
+    const { erros } = validarContato(formData, idioma);
     mostrarErros(erros);
     if (Object.keys(erros).length > 0) return;
     if (CHAVE_TURNSTILE && !tokenHumano) {
-      setErroGeral('Aguarde a verificação de segurança terminar e envie de novo.');
+      setErroGeral(t.aguardeVerificacao);
       return;
     }
 
@@ -82,18 +84,20 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
     try {
       // O servidor recalcula o valor; o total enviado só serve para detectar preço desatualizado.
       const resposta = await enviarSolicitacaoReserva({
-        ...formData, dataInicio, dataFim, hospedes, totalEstimado: total, turnstileToken: tokenHumano ?? undefined,
-      });
+        ...formData, idioma, dataInicio, dataFim, hospedes, totalEstimado: total, turnstileToken: tokenHumano ?? undefined,
+      }, t);
       setEnviado(resposta);
-      avisar('Pedido enviado!');
+      avisar(tEnviado.titulo);
       track('pedido_enviado', { noites }); // conversão, sem dados pessoais
     } catch (error) {
       console.error('Erro ao enviar reserva', error);
       if (error.codigo === 'DATAS_INDISPONIVEIS' && onDatasIndisponiveis) {
-        avisar('Essas datas não estão mais livres.', 'erro');
+        avisar(t.datasOcupadas, 'erro');
         onDatasIndisponiveis(error.message);
         return;
       }
+      // O total na tela muda junto com o aviso; o hóspede confere e envia de novo.
+      if (error.codigo === 'PRECO_ALTERADO' && error.casa) atualizarPrecos(error.casa);
       const { datas, hospedes: erroHospedes, ...campos } = error.campos || {};
       mostrarErros(campos);
       setErroGeral(datas || erroHospedes || error.message);
@@ -114,14 +118,14 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
       <div className="flex items-center gap-3">
         <button
           onClick={onVoltar}
-          aria-label="Voltar ao calendário"
+          aria-label={t.voltar}
           className="grid size-10 place-items-center rounded-full bg-areia-clara text-slate-500 ring-1 ring-verde-casa/10 transition-colors hover:text-verde-casa"
         >
           <ArrowLeft className="size-5" />
         </button>
         <div>
-          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-escura">Quase lá</span>
-          <h3 className="font-display text-2xl font-medium leading-tight text-verde-casa">Seus dados</h3>
+          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-escura">{t.quaseLa}</span>
+          <h3 className="font-display text-2xl font-medium leading-tight text-verde-casa">{t.titulo}</h3>
         </div>
       </div>
 
@@ -138,10 +142,10 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
         </div>
 
         <Campo
-          id="nome" rotulo="Nome completo" erro={errosCampos.nome}
+          id="nome" rotulo={t.nome} erro={errosCampos.nome}
           type="text" required minLength={2} maxLength={100} autoComplete="name"
           value={formData.nome} onChange={handleInputChange} onBlur={handleBlur}
-          placeholder="Ex: João da Silva"
+          placeholder={t.nomeExemplo}
         />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -149,22 +153,22 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
             id="telefone" rotulo="WhatsApp" erro={errosCampos.telefone}
             type="tel" required autoComplete="tel" inputMode="tel" maxLength={20}
             value={formData.telefone} onChange={handleTelefone} onBlur={handleBlur}
-            placeholder="(00) 00000-0000"
+            placeholder={t.telefoneExemplo}
           />
           <Campo
-            id="email" rotulo="E-mail" erro={errosCampos.email}
+            id="email" rotulo={t.email} erro={errosCampos.email}
             type="email" required maxLength={254} autoComplete="email"
             value={formData.email} onChange={handleInputChange} onBlur={handleBlur}
-            placeholder="seu@email.com"
+            placeholder={t.emailExemplo}
           />
         </div>
 
         <Campo
           as="textarea" id="observacoes" erro={errosCampos.observacoes}
-          rotulo={<>Observações <span className="font-normal text-slate-500">(opcional)</span></>}
+          rotulo={<>{t.observacoes} <span className="font-normal text-slate-500">{t.opcional}</span></>}
           rows="3" maxLength={1000} className="resize-none"
           value={formData.observacoes} onChange={handleInputChange} onBlur={handleBlur}
-          placeholder="Algum pedido especial?"
+          placeholder={t.observacoesExemplo}
         />
 
         <div>
@@ -176,9 +180,9 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
               className="mt-0.5 size-4 shrink-0 accent-verde-casa"
             />
             <span>
-              Concordo com o uso dos meus dados para tratar desta reserva, conforme a{' '}
-              <a href={URL_POLITICA} target="_blank" rel="noopener" className="font-semibold text-verde-casa underline underline-offset-2">
-                política de privacidade
+              {t.consentimento}{' '}
+              <a href={urlPolitica(idioma)} target="_blank" rel="noopener" className="font-semibold text-verde-casa underline underline-offset-2">
+                {t.politica}
               </a>
               .
             </span>
@@ -194,7 +198,7 @@ export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndispo
 
         <Botao type="submit" tamanho="bloco" disabled={carregando} className="mt-1 shadow-lg shadow-verde-casa/25">
           {carregando ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5" />}
-          {carregando ? 'Enviando...' : 'Solicitar reserva'}
+          {carregando ? t.enviando : tReserva.solicitar}
         </Botao>
       </form>
     </div>

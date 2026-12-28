@@ -2,24 +2,27 @@
 
 import { ArrowRight, MapPin, Users, BedDouble, Waves } from 'lucide-react';
 import Botao from '../ui/Botao';
+import { useIdioma } from '../i18n/IdiomaContext';
 import logoPng from '../assets/headerLogo.png?w=1040&format=webp';
 // Maior imagem da primeira tela: vite/seo.js pré-carrega este arquivo no index.html.
 import backgroundMaragogi from '../assets/maragogi-bg.jpeg?format=webp&quality=75';
 
 const destaques = [
-  { icone: Users, valor: '10', rotulo: 'hóspedes' },
-  { icone: BedDouble, valor: '5', rotulo: 'quartos' },
-  { icone: Waves, valor: '100 m', rotulo: 'da praia' },
+  { icone: Users, valor: '10', chave: 'hospedes' },
+  { icone: BedDouble, valor: '5', chave: 'quartos' },
+  { icone: Waves, valor: '100 m', chave: 'daPraia' },
 ];
 
 export default function Header() {
+  const { capa } = useIdioma().t;
+
   return (
     <header id="topo" className="px-2 pt-2 sm:px-4 sm:pt-4">
       <div className="relative isolate flex h-[92svh] min-h-[600px] max-h-[900px] overflow-hidden rounded-[2rem] sm:rounded-[2.5rem]">
         {/* Foto de fundo com um leve zoom de entrada */}
         <img
           src={backgroundMaragogi}
-          alt="Vista aérea do mar azul-turquesa de Maragogi"
+          alt={capa.altFundo}
           fetchPriority="high"
           className="absolute inset-0 -z-20 size-full object-cover motion-safe:animate-ken-burns"
         />
@@ -37,12 +40,11 @@ export default function Header() {
               </span>
 
               <h1 className="mt-5 animate-fade-up font-display text-[2.6rem] font-medium leading-[1.02] tracking-tight text-white text-balance [animation-delay:100ms] sm:text-6xl lg:text-7xl">
-                Sua casa de praia no <em className="font-normal italic text-areia-casa">Caribe brasileiro</em>
+                {capa.titulo} <em className="font-normal italic text-areia-casa">{capa.tituloDestaque}</em>
               </h1>
 
               <p className="mt-5 max-w-xl animate-fade-up text-base leading-relaxed text-white/85 [animation-delay:200ms] sm:text-lg">
-                Piscina privativa, espaço gourmet e conforto para toda a família — a poucos passos do mar
-                calmo e cristalino de Maragogi.
+                {capa.texto}
               </p>
 
               <div className="mt-8 flex animate-fade-up flex-wrap gap-3 [animation-delay:300ms]">
@@ -51,7 +53,7 @@ export default function Header() {
                   href="#reservar"
                   className="group shadow-xl shadow-black/20"
                 >
-                  Ver disponibilidade
+                  {capa.verDisponibilidade}
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
                 </Botao>
                 <Botao
@@ -59,20 +61,20 @@ export default function Header() {
                   href="#espaco"
                   className="backdrop-blur-md"
                 >
-                  Conhecer o espaço
+                  {capa.conhecer}
                 </Botao>
               </div>
 
               {/* Destaques rápidos */}
               <ul className="mt-10 flex animate-fade-up gap-x-6 gap-y-4 border-t sm:gap-x-8 border-white/15 pt-6 [animation-delay:400ms]">
-                {destaques.map(({ icone: Icone, valor, rotulo }) => (
-                  <li key={rotulo} className="flex items-center gap-3">
+                {destaques.map(({ icone: Icone, valor, chave }) => (
+                  <li key={chave} className="flex items-center gap-3">
                     <span className="hidden size-10 place-items-center rounded-full bg-white/10 ring-1 ring-white/20 sm:grid">
                       <Icone className="size-[18px] text-areia-casa" />
                     </span>
                     <div className="leading-tight">
                       <p className="font-display text-xl font-semibold text-white">{valor}</p>
-                      <p className="text-xs text-white/70">{rotulo}</p>
+                      <p className="text-xs text-white/70">{capa[chave]}</p>
                     </div>
                   </li>
                 ))}

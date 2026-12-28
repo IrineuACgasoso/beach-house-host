@@ -1,4 +1,4 @@
-import { formatarMoeda } from '../../../shared/precos.js';
+import { useIdioma } from '../../i18n/IdiomaContext';
 
 function Linha({ rotulo, detalhe, valor }) {
   return (
@@ -15,28 +15,29 @@ function Linha({ rotulo, detalhe, valor }) {
 // Quebra de valores da estadia: diárias por temporada, hóspedes extras, limpeza e total.
 export default function ResumoValores({ orcamento }) {
   const { linhas, hospedesExtras, taxaHospedesExtras, taxaLimpeza, total } = orcamento;
+  const { t, comum, moeda, temporada } = useIdioma();
 
   return (
     <dl className="flex animate-fade-in flex-col gap-2.5 text-sm">
       {linhas.map((linha) => (
         <Linha
           key={`${linha.temporada}-${linha.valorNoite}`}
-          rotulo={`${formatarMoeda(linha.valorNoite)} × ${linha.noites} ${linha.noites === 1 ? 'noite' : 'noites'}`}
-          detalhe={linha.temporada}
-          valor={formatarMoeda(linha.total)}
+          rotulo={`${moeda(linha.valorNoite)} × ${comum.noites(linha.noites)}`}
+          detalhe={temporada(linha.temporada)}
+          valor={moeda(linha.total)}
         />
       ))}
       {taxaHospedesExtras > 0 && (
         <Linha
-          rotulo={`${hospedesExtras} ${hospedesExtras === 1 ? 'hóspede extra' : 'hóspedes extras'}`}
-          valor={formatarMoeda(taxaHospedesExtras)}
+          rotulo={comum.hospedesExtras(hospedesExtras)}
+          valor={moeda(taxaHospedesExtras)}
         />
       )}
-      {taxaLimpeza > 0 && <Linha rotulo="Taxa de limpeza" valor={formatarMoeda(taxaLimpeza)} />}
+      {taxaLimpeza > 0 && <Linha rotulo={comum.taxaLimpeza} valor={moeda(taxaLimpeza)} />}
 
       <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-verde-claro pt-3">
-        <dt className="font-semibold text-verde-casa">Total</dt>
-        <dd className="font-display text-xl font-medium tabular-nums text-verde-casa">{formatarMoeda(total)}</dd>
+        <dt className="font-semibold text-verde-casa first-letter:uppercase">{t.reserva.total}</dt>
+        <dd className="font-display text-xl font-medium tabular-nums text-verde-casa">{moeda(total)}</dd>
       </div>
     </dl>
   );

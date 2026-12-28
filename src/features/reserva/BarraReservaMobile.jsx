@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import Botao from '../../ui/Botao';
 import { useReserva } from './ReservaContext';
-import { isoParaBrasileiro } from '../../../shared/datas.js';
-import { diariaAPartirDe, formatarMoeda } from '../../../shared/precos.js';
+import { useIdioma } from '../../i18n/IdiomaContext';
+import { diariaAPartirDe } from '../../../shared/precos.js';
 
 export default function BarraReservaMobile() {
-  const { orcamento, dataInicio, dataFim } = useReserva();
+  const { casa, orcamento, dataInicio, dataFim } = useReserva();
+  const { t: { reserva: t }, comum, moeda, diaMes } = useIdioma();
   const [passouDoTopo, setPassouDoTopo] = useState(false);
   const [widgetNaTela, setWidgetNaTela] = useState(false);
 
@@ -43,22 +44,23 @@ export default function BarraReservaMobile() {
           {orcamento ? (
             <>
               <p className="flex items-baseline gap-1.5">
-                <span className="font-display text-xl font-medium text-verde-casa">{formatarMoeda(orcamento.total)}</span>
-                <span className="text-xs text-slate-500">total</span>
+                <span className="font-display text-xl font-medium text-verde-casa">{moeda(orcamento.total)}</span>
+                <span className="text-xs text-slate-500">{t.total}</span>
               </p>
               <p className="truncate text-xs text-slate-500">
-                {isoParaBrasileiro(dataInicio).slice(0, 5)} – {isoParaBrasileiro(dataFim).slice(0, 5)} · {orcamento.noites}{' '}
-                {orcamento.noites === 1 ? 'noite' : 'noites'}
+                {diaMes(dataInicio)} – {diaMes(dataFim)} · {comum.noites(orcamento.noites)}
               </p>
             </>
           ) : (
             <>
-              <p className="flex items-baseline gap-1.5">
-                <span className="text-xs text-slate-500">A partir de</span>
-                <span className="font-display text-xl font-medium text-verde-casa">{formatarMoeda(diariaAPartirDe())}</span>
-                <span className="text-xs text-slate-500">/ noite</span>
-              </p>
-              <p className="truncate text-xs text-slate-500">Escolha as datas para ver o total</p>
+              {casa && (
+                <p className="flex items-baseline gap-1.5">
+                  <span className="text-xs text-slate-500">{t.aPartirDe}</span>
+                  <span className="font-display text-xl font-medium text-verde-casa">{moeda(diariaAPartirDe(casa))}</span>
+                  <span className="text-xs text-slate-500">{t.porNoite}</span>
+                </p>
+              )}
+              <p className="truncate text-xs text-slate-500">{t.escolhaDatasCurto}</p>
             </>
           )}
         </div>
@@ -67,7 +69,7 @@ export default function BarraReservaMobile() {
           href="#reservar"
           className="shadow-lg shadow-verde-casa/25"
         >
-          {orcamento ? 'Continuar' : 'Ver datas'}
+          {orcamento ? t.continuar : t.verDatas}
           <ArrowRight className="size-4" />
         </Botao>
       </div>

@@ -1,8 +1,10 @@
-// Plugin do Vite: preenche no build o que buscadores e prévias de link precisam
+// Plugin do Vite: preenche no build o que buscadores e prévias de link precisam, nos três idiomas
 // (endereço do site, Schema.org, sitemap, robots) e adianta o download da foto de abertura e das fontes.
 import { CASA } from '../shared/casa.js';
 import { COMODIDADES, LOCALIZACAO, QUARTOS } from '../src/data/conteudo.js';
 import { NUMERO_WHATSAPP } from '../src/features/contato/contato.js';
+import { META } from '../src/i18n/meta.js';
+import { caminhoDoIdioma, IDIOMA_PADRAO, IDIOMAS, LOCALES, localizar } from '../shared/idiomas.js';
 
 /** Endereço público do site, com a mesma regra dos links de e-mail (api/_lib/links.js). */
 export function urlDoSite(env = process.env) {
@@ -11,7 +13,7 @@ export function urlDoSite(env = process.env) {
 }
 
 /** Schema.org VacationRental. Sem preço nem avaliações, e com o ponto aproximado do mapa. */
-export function dadosEstruturados(site, imagens = []) {
+export function dadosEstruturados(site, imagens = [], idioma = IDIOMA_PADRAO) {
   const horario = (hora) => `${hora}:00-03:00`;
   return {
     '@context': 'https://schema.org',
@@ -19,8 +21,8 @@ export function dadosEstruturados(site, imagens = []) {
     additionalType: 'House',
     identifier: 'casa-210-maragogi',
     name: `${CASA.nome} Beach House`,
-    description: `Casa de praia em Maragogi (AL) com piscina privativa, ${QUARTOS.length} quartos e capacidade para ${CASA.capacidade.maxHospedes} pessoas.`,
-    url: `${site}/`,
+    description: META[idioma].descricao,
+    url: site + caminhoDoIdioma(idioma),
     image: [`${site}/og.jpg`, ...imagens.map((arquivo) => `${site}/${arquivo}`)],
     telephone: `+${NUMERO_WHATSAPP}`,
     address: { '@type': 'PostalAddress', addressLocality: 'Maragogi', addressRegion: 'AL', addressCountry: 'BR' },
@@ -33,7 +35,7 @@ export function dadosEstruturados(site, imagens = []) {
       additionalType: 'EntirePlace',
       occupancy: { '@type': 'QuantitativeValue', maxValue: CASA.capacidade.maxHospedes, value: CASA.capacidade.maxHospedes },
       numberOfBedrooms: QUARTOS.length,
-      amenityFeature: COMODIDADES.flatMap(({ itens }) => itens).map(({ texto }) => ({
+      amenityFeature: localizar(COMODIDADES, idioma).flatMap(({ itens }) => itens).map(({ texto }) => ({
         '@type': 'LocationFeatureSpecification', name: texto, value: true,
       })),
     },
@@ -46,15 +48,43 @@ const PRE_CARREGAR = [
   { nome: 'fraunces-latin-opsz-normal.woff2', attrs: { as: 'font', type: 'font/woff2', crossorigin: '' } },
 ];
 
+/** Troca os marcadores %TITULO%, %DESCRICAO%… de index.html pelos textos do idioma. */
+const preencher = (html, { titulo, descricao, ogTitulo, ogDescricao, ogFoto, ogLocale }) =>
+  html
+    .replaceAll('%TITULO%', titulo)
+    .replaceAll('%DESCRICAO%', descricao)
+    .replaceAll('%OG_TITULO%', ogTitulo)
+    .replaceAll('%OG_DESCRICAO%', ogDescricao)
+    .replaceAll('%OG_FOTO%', ogFoto)
+    .replaceAll('%OG_LOCALE%', ogLocale);
+
+/** Página pronta de um idioma, a partir do index.html do build (ainda com os marcadores). */
+export function paginaDoIdioma(html, idioma, { site, imagens }) {
+  const caminho = caminhoDoIdioma(idioma);
+  const jsonLd = JSON.stringify(dadosEstruturados(site, imagens, idioma)).replaceAll('<', '\\u003c');
+  return preencher(html, META[idioma])
+    .replace('<html lang="pt-BR">', `<html lang="${LOCALES[idioma]}">`)
+    .replace(`<link rel="canonical" href="${site}/"`, `<link rel="canonical" href="${site}${caminho}"`)
+    .replace(`<meta property="og:url" content="${site}/"`, `<meta property="og:url" content="${site}${caminho}"`)
+    .replace('</head>', () => `  <script type="application/ld+json">${jsonLd}</script>\n  </head>`);
+}
+
 export default function seo() {
   const site = urlDoSite();
+  let imagens = [];
   return [
     {
       name: 'casa210:endereco',
       transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%SITE_URL%', site) },
     },
     {
+      name: 'casa210:textos',
+      apply: 'serve', // no desenvolvimento, a página usa sempre os textos em português
+      transformIndexHtml: (html) => preencher(html, META[IDIOMA_PADRAO]),
+    },
+    {
       name: 'casa210:seo',
+      enforce: 'post', // depois de o Vite montar o index.html
       apply: 'build',
       transformIndexHtml: {
         order: 'post',
@@ -73,21 +103,23 @@ export default function seo() {
             const original = arquivo.originalFileNames.find((nome) => nome.includes('assets/galeria/'));
             if (original && !(maiores.get(original)?.source.length >= arquivo.source.length)) maiores.set(original, arquivo);
           }
-          const imagens = [...maiores.values()].map(({ fileName }) => fileName).sort();
+          imagens = [...maiores.values()].map(({ fileName }) => fileName).sort();
 
-          return [
-            ...preloads,
-            {
-              tag: 'script',
-              attrs: { type: 'application/ld+json' },
-              children: JSON.stringify(dadosEstruturados(site, imagens)).replaceAll('<', '\\u003c'),
-              injectTo: 'head',
-            },
-          ];
+          return preloads;
         },
       },
-      generateBundle() {
-        const urls = ['/', '/privacidade.html'].map((caminho) => `  <url><loc>${site}${caminho}</loc></url>`).join('\n');
+      generateBundle(_opcoes, bundle) {
+        const pagina = bundle['index.html'];
+        if (!pagina) throw new Error('[seo] index.html não está no build');
+        const modelo = String(pagina.source);
+        for (const idioma of IDIOMAS) {
+          const html = paginaDoIdioma(modelo, idioma, { site, imagens });
+          if (idioma === IDIOMA_PADRAO) pagina.source = html;
+          else this.emitFile({ type: 'asset', fileName: `${idioma}/index.html`, source: html });
+        }
+
+        const caminhos = [...IDIOMAS.map(caminhoDoIdioma), '/privacidade.html', '/privacidade-en.html', '/privacidade-es.html'];
+        const urls = caminhos.map((caminho) => `  <url><loc>${site}${caminho}</loc></url>`).join('\n');
         this.emitFile({
           type: 'asset',
           fileName: 'sitemap.xml',

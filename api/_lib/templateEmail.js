@@ -1,5 +1,6 @@
 // api/_lib/templateEmail.js
 import { isoParaBrasileiro, contarNoites } from '../../shared/datas.js';
+import { nomeTemporada, textosComuns } from '../../shared/textos.js';
 import { descreverHospedes, formatarMoeda } from '../../shared/precos.js';
 
 /** Escapa texto do usuário antes de colocá-lo no HTML do e-mail. */
@@ -27,27 +28,29 @@ function linhaValor(rotulo, valor, destaque = false) {
     </tr>`;
 }
 
-export function tabelaValores(orcamento) {
+export function tabelaValores(orcamento, idioma = 'pt', titulo = 'Valores') {
   if (!orcamento) return '';
+  const t = textosComuns(idioma);
+  const moeda = (valor) => formatarMoeda(valor, idioma);
   const linhas = orcamento.linhas.map((l) =>
     linhaValor(
-      `${formatarMoeda(l.valorNoite)} × ${l.noites} ${l.noites === 1 ? 'noite' : 'noites'}${l.temporada ? ` <span style="color: #94a3b8;">(${escaparHtml(l.temporada)})</span>` : ''}`,
-      formatarMoeda(l.total)
+      `${moeda(l.valorNoite)} × ${t.noites(l.noites)}${l.temporada ? ` <span style="color: #94a3b8;">(${escaparHtml(nomeTemporada(l.temporada, idioma))})</span>` : ''}`,
+      moeda(l.total)
     )
   );
   if (orcamento.taxaHospedesExtras > 0) {
-    linhas.push(linhaValor(`Hóspedes extras (${orcamento.hospedesExtras})`, formatarMoeda(orcamento.taxaHospedesExtras)));
+    linhas.push(linhaValor(t.hospedesExtras(orcamento.hospedesExtras), moeda(orcamento.taxaHospedesExtras)));
   }
-  if (orcamento.taxaLimpeza > 0) linhas.push(linhaValor('Taxa de limpeza', formatarMoeda(orcamento.taxaLimpeza)));
-  linhas.push(linhaValor('Total estimado', formatarMoeda(orcamento.total), true));
+  if (orcamento.taxaLimpeza > 0) linhas.push(linhaValor(t.taxaLimpeza, moeda(orcamento.taxaLimpeza)));
+  linhas.push(linhaValor(t.totalEstimado, moeda(orcamento.total), true));
 
   return `
-        <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 24px;">Valores</h3>
+        <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 24px;">${titulo}</h3>
         <table role="presentation" style="width: 100%; border-collapse: collapse; font-size: 14px;">${linhas.join('')}
         </table>`;
 }
 
-export function gerarTemplateEmailReserva({ nome, dataInicio, dataFim, hospedes, orcamento, telefone, email, observacoes, linkWhatsAppDoCliente, linkDecisao }) {
+export function gerarTemplateEmailReserva({ nome, dataInicio, dataFim, hospedes, orcamento, telefone, email, observacoes, linkWhatsAppDoCliente, linkDecisao, idiomaHospede }) {
   const noites = contarNoites(dataInicio, dataFim);
   const n = escaparHtml(nome);
   const obs = observacoes ? escaparHtml(observacoes).replace(/\n/g, '<br>') : 'Nenhuma observação enviada.';
@@ -74,6 +77,7 @@ ${tabelaValores(orcamento)}
         <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 24px;">Contato</h3>
         <p style="margin: 8px 0;"><strong>📞 WhatsApp:</strong> ${escaparHtml(telefone)}</p>
         <p style="margin: 8px 0;"><strong>✉️ E-mail:</strong> ${escaparHtml(email)}</p>
+        ${idiomaHospede ? `<p style="margin: 8px 0;"><strong>🌐 Idioma:</strong> usou o site em ${idiomaHospede}</p>` : ''}
 
         <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 24px;">Observações</h3>
         <p style="background-color: #f8fafc; padding: 12px; border-radius: 8px; font-style: italic; margin: 8px 0; border-left: 4px solid ${AREIA};">${obs}</p>

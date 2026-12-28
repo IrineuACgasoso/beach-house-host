@@ -24,6 +24,8 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 * **Pedidos seguros:** Validação no servidor, checagem de conflito de datas, proteção anti-robô e e-mail com conteúdo escapado.
 * **Notificações Automatizadas:** Disparo instantâneo de e-mails transacionais (via Resend) a cada nova solicitação de reserva.
 * **Design Responsivo:** Interface moderna e amigável para dispositivos móveis, garantindo a melhor experiência (UX) para o usuário final.
+* **Três idiomas:** português, inglês (`/en/`) e espanhol (`/es/`), inclusive nos e-mails ao hóspede.
+* **Preços sem deploy:** diárias e temporadas podem vir de uma planilha do Google.
 * **Guia Local:** Seção dedicada com dicas de turismo, regras da casa e galeria de fotos.
 
 ---
@@ -51,6 +53,7 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 api/          Funções da Vercel: disponibilidade, pedido de reserva e confirmar/recusar
 shared/       Regras usadas pelo site E pela API: preços, datas, validação (com testes)
 src/
+  i18n/       Textos fixos em português, inglês e espanhol, e a troca de idioma
   data/       Textos e fotos da página (é aqui que se edita o conteúdo)
   features/   Uma pasta por domínio: reserva, casa, regiao, contato
   layout/     Navbar, abertura e rodapé
@@ -65,11 +68,15 @@ Depois avisa o anfitrião por e-mail, com um link assinado para confirmar ou rec
 
 | Quero mudar… | Arquivo |
 |---|---|
-| Preços, temporadas, horários, capacidade | `shared/casa.js` |
+| Preços, temporadas, mínimo de noites | planilha do Google, se configurada, ou `shared/casa.js` |
+| Horários, capacidade | `shared/casa.js` |
 | Quartos, comodidades, perguntas, avaliações | `src/data/conteudo.js` |
+| Títulos, botões e mensagens do site | `src/i18n/pt.js`, `en.js` e `es.js` |
+| Mensagens de erro e textos comuns ao servidor | `shared/textos.js` |
+| Título e descrição no Google e no WhatsApp | `src/i18n/meta.js` |
 | Fotos | `src/assets/galeria/` |
 | WhatsApp de contato | `src/features/contato/contato.js` |
-| Política de privacidade | `public/privacidade.html` e `shared/privacidade.js` |
+| Política de privacidade | `public/privacidade*.html` (3 idiomas) e `shared/privacidade.js` |
 
 O histórico e os próximos passos estão em [docs/PLANO.md](docs/PLANO.md).
 

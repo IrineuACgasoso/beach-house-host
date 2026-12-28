@@ -9,17 +9,20 @@ export const idDaAgenda = () => process.env.GOOGLE_CALENDAR_ID || process.env.VI
 export const credenciaisGooglePresentes = () =>
   Boolean(process.env.CLOUD_RESERVE_MANAGER_MAIL && process.env.GOOGLE_PRIVATE_KEY && idDaAgenda());
 
-let clienteCache = null;
-
-export function clienteAgenda() {
-  if (clienteCache) return clienteCache;
-  const auth = new google.auth.GoogleAuth({
+const autenticar = (escopo) =>
+  new google.auth.GoogleAuth({
     credentials: {
       client_email: process.env.CLOUD_RESERVE_MANAGER_MAIL,
       private_key: process.env.GOOGLE_PRIVATE_KEY.trim().replace(/\\n/g, '\n'),
     },
-    scopes: ['https://www.googleapis.com/auth/calendar.events'],
+    scopes: [escopo],
   });
+
+let clienteCache = null;
+
+export function clienteAgenda() {
+  if (clienteCache) return clienteCache;
+  const auth = autenticar('https://www.googleapis.com/auth/calendar.events');
   clienteCache = google.calendar({ version: 'v3', auth });
   return clienteCache;
 }
@@ -76,4 +79,16 @@ export async function atualizarEvento(eventId, campos) {
 
 export async function apagarEvento(eventId) {
   await clienteAgenda().events.delete({ calendarId: idDaAgenda(), eventId });
+}
+
+/** Lê intervalos de uma planilha (somente leitura). Devolve uma lista de linhas por intervalo. */
+export async function lerPlanilha(spreadsheetId, ranges) {
+  const auth = autenticar('https://www.googleapis.com/auth/spreadsheets.readonly');
+  const { data } = await google.sheets({ version: 'v4', auth }).spreadsheets.values.batchGet({
+    spreadsheetId,
+    ranges,
+    valueRenderOption: 'UNFORMATTED_VALUE', // preços como número
+    dateTimeRenderOption: 'FORMATTED_STRING', // datas como aparecem na tela
+  });
+  return data.valueRanges.map(({ values }) => values ?? []);
 }

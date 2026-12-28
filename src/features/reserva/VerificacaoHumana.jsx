@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useIdioma } from '../../i18n/IdiomaContext';
 import { CHAVE_TURNSTILE, carregarTurnstile } from './turnstile';
 
 /**
@@ -6,6 +7,7 @@ import { CHAVE_TURNSTILE, carregarTurnstile } from './turnstile';
  * `onToken` recebe o token, ou null quando ele expira.
  */
 export default function VerificacaoHumana({ onToken }) {
+  const { idioma, t } = useIdioma();
   const caixaRef = useRef(null);
   const [falhou, setFalhou] = useState(false);
 
@@ -17,7 +19,7 @@ export default function VerificacaoHumana({ onToken }) {
         if (!ativo) return;
         id = turnstile.render(caixaRef.current, {
           sitekey: CHAVE_TURNSTILE,
-          language: 'pt-br',
+          language: idioma === 'pt' ? 'pt-br' : idioma,
           theme: 'light',
           size: 'flexible',
           callback: (token) => {
@@ -36,14 +38,14 @@ export default function VerificacaoHumana({ onToken }) {
       ativo = false;
       if (id) window.turnstile.remove(id);
     };
-  }, [onToken]);
+  }, [onToken, idioma]);
 
   return (
     <div>
       <div ref={caixaRef} />
       {falhou && (
         <p className="text-xs font-medium text-red-600">
-          A verificação de segurança não carregou. Desative o bloqueador de anúncios ou envie o pedido pelo WhatsApp.
+          {t.formulario.verificacaoFalhou}
         </p>
       )}
     </div>

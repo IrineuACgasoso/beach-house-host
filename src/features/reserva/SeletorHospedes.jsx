@@ -1,12 +1,13 @@
 import { useId, useState } from 'react';
 import { ChevronDown, Minus, Plus } from 'lucide-react';
 import { CASA } from '../../../shared/casa.js';
-import { descreverHospedes, formatarMoeda } from '../../../shared/precos.js';
+import { useIdioma } from '../../i18n/IdiomaContext';
+import { useReserva } from './ReservaContext';
 
 const TIPOS = [
-  { chave: 'adultos', rotulo: 'Adultos', descricao: '13 anos ou mais', minimo: 1 },
-  { chave: 'criancas', rotulo: 'Crianças', descricao: 'De 2 a 12 anos', minimo: 0 },
-  { chave: 'bebes', rotulo: 'Bebês', descricao: 'Menores de 2 anos', minimo: 0 },
+  { chave: 'adultos', minimo: 1 },
+  { chave: 'criancas', minimo: 0 },
+  { chave: 'bebes', minimo: 0 },
 ];
 
 function BotaoContador({ rotulo, desabilitado, onClick, children }) {
@@ -28,13 +29,14 @@ export default function SeletorHospedes({ hospedes, onChange }) {
   const [aberto, setAberto] = useState(false);
   const idPainel = useId();
   const { maxHospedes, maxBebes } = CASA.capacidade;
-  const { hospedesIncluidos, valorHospedeExtra } = CASA.precos;
+  const { casa } = useReserva();
+  const { t: { hospedes: t }, hospedes: descrever, moeda } = useIdioma();
   const ocupados = hospedes.adultos + hospedes.criancas;
 
   const maximo = (chave) => (chave === 'bebes' ? maxBebes : hospedes[chave] + (maxHospedes - ocupados));
   const alterar = (chave, delta) => onChange({ ...hospedes, [chave]: hospedes[chave] + delta });
 
-  const cobraExtra = valorHospedeExtra > 0 && hospedesIncluidos < maxHospedes;
+  const cobraExtra = casa && casa.precos.valorHospedeExtra > 0 && casa.precos.hospedesIncluidos < maxHospedes;
 
   return (
     <div className="overflow-hidden rounded-2xl ring-1 ring-verde-casa/10">
@@ -48,23 +50,23 @@ export default function SeletorHospedes({ hospedes, onChange }) {
         }`}
       >
         <span className="flex flex-col gap-0.5">
-          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-600">Hóspedes</span>
-          <span className="text-sm font-semibold text-verde-casa">{descreverHospedes(hospedes)}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-600">{t.titulo}</span>
+          <span className="text-sm font-semibold text-verde-casa">{descrever(hospedes)}</span>
         </span>
         <ChevronDown className={`size-4 text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
       </button>
 
       {aberto && (
         <div id={idPainel} className="flex animate-fade-in flex-col gap-4 border-t border-verde-casa/10 bg-white px-4 py-4">
-          {TIPOS.map(({ chave, rotulo, descricao, minimo }) => (
+          {TIPOS.map(({ chave, minimo }) => (
             <div key={chave} className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-slate-700">{rotulo}</p>
-                <p className="text-xs text-slate-500">{descricao}</p>
+                <p className="text-sm font-semibold text-slate-700">{t[chave]}</p>
+                <p className="text-xs text-slate-500">{t[`${chave}Idade`]}</p>
               </div>
               <div className="flex items-center gap-3">
                 <BotaoContador
-                  rotulo={`Remover ${rotulo.toLowerCase()}`}
+                  rotulo={t.remover(t[chave].toLowerCase())}
                   desabilitado={hospedes[chave] <= minimo}
                   onClick={() => alterar(chave, -1)}
                 >
@@ -74,7 +76,7 @@ export default function SeletorHospedes({ hospedes, onChange }) {
                   {hospedes[chave]}
                 </span>
                 <BotaoContador
-                  rotulo={`Adicionar ${rotulo.toLowerCase()}`}
+                  rotulo={t.adicionar(t[chave].toLowerCase())}
                   desabilitado={hospedes[chave] >= maximo(chave)}
                   onClick={() => alterar(chave, 1)}
                 >
@@ -85,9 +87,9 @@ export default function SeletorHospedes({ hospedes, onChange }) {
           ))}
 
           <p className="border-t border-verde-claro pt-3 text-xs leading-relaxed text-slate-500">
-            Até {maxHospedes} hóspedes, sem contar bebês.
+            {t.limite(maxHospedes)}
             {cobraExtra &&
-              ` A diária inclui ${hospedesIncluidos} pessoas; a partir daí, + ${formatarMoeda(valorHospedeExtra)} por pessoa/noite.`}
+              ` ${t.extra(casa.precos.hospedesIncluidos, moeda(casa.precos.valorHospedeExtra))}`}
           </p>
         </div>
       )}

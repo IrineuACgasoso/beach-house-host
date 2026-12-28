@@ -5,9 +5,12 @@ import { baixarIcs } from './agendaHospede';
 import { useReserva } from './ReservaContext';
 import ResumoEstadia from './ResumoEstadia';
 import Botao from '../../ui/Botao';
+import { useIdioma } from '../../i18n/IdiomaContext';
 
 export default function PedidoEnviado({ emailEnviado, email, onConcluir }) {
   const { dataInicio, dataFim, hospedes, orcamento } = useReserva();
+  const i = useIdioma();
+  const { enviado: t } = i.t;
 
   // O formulário sumiu: leva o foco (e a tela) para a confirmação.
   const tituloRef = useRef(null);
@@ -18,10 +21,10 @@ export default function PedidoEnviado({ emailEnviado, email, onConcluir }) {
 
   const passos = [
     emailEnviado
-      ? `Enviamos uma cópia do pedido para ${email}.`
-      : 'Seu pedido já está na nossa agenda, e as datas ficam bloqueadas enquanto conversamos.',
-    'Falamos com você pelo WhatsApp para combinar os detalhes e o pagamento.',
-    'Com tudo combinado, a reserva é confirmada.',
+      ? t.copia(email)
+      : t.naAgenda,
+    t.conversa,
+    t.confirmacao,
   ];
 
   return (
@@ -31,20 +34,20 @@ export default function PedidoEnviado({ emailEnviado, email, onConcluir }) {
           <CheckCircle2 className="size-8 text-verde-casa" />
         </span>
         <h3 ref={tituloRef} tabIndex={-1} className="font-display text-3xl font-medium text-verde-casa outline-none">
-          Pedido enviado!
+          {t.titulo}
         </h3>
-        <p className="text-sm text-slate-600">Ainda não é uma reserva confirmada. Nada foi cobrado.</p>
+        <p className="text-sm text-slate-600">{t.aviso}</p>
       </div>
 
       <ResumoEstadia />
 
       <div>
-        <h4 className="mb-3 font-semibold text-verde-casa">Próximos passos</h4>
+        <h4 className="mb-3 font-semibold text-verde-casa">{t.proximos}</h4>
         <ol className="flex flex-col gap-3 text-sm leading-relaxed text-slate-600">
-          {passos.map((passo, i) => (
+          {passos.map((passo, indice) => (
             <li key={passo} className="flex gap-3">
               <span className="grid size-6 shrink-0 place-items-center rounded-full bg-onda-clara text-xs font-semibold text-verde-casa">
-                {i + 1}
+                {indice + 1}
               </span>
               <span className="min-w-0 break-words">{passo}</span>
             </li>
@@ -55,25 +58,25 @@ export default function PedidoEnviado({ emailEnviado, email, onConcluir }) {
       <div className="flex flex-col gap-2">
         <Botao
           tamanho="bloco" externo
-          href={linkWhatsApp(mensagemReserva({ dataInicio, dataFim, hospedes, orcamento }))}
+          href={linkWhatsApp(mensagemReserva({ dataInicio, dataFim, hospedes, orcamento }, i))}
         >
           <MessageCircle className="size-5" />
-          Enviar resumo no WhatsApp
+          {t.whatsapp}
         </Botao>
         <button
           type="button"
-          onClick={() => baixarIcs({ dataInicio, dataFim, hospedes })}
+          onClick={() => baixarIcs({ dataInicio, dataFim, hospedes }, i)}
           className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-semibold text-verde-casa ring-1 ring-verde-casa/15 transition-colors hover:bg-verde-claro"
         >
           <CalendarPlus className="size-4" />
-          Adicionar à minha agenda
+          {t.agenda}
         </button>
         <button
           type="button"
           onClick={onConcluir}
           className="w-full py-2 text-sm font-semibold text-slate-500 transition-colors hover:text-verde-casa"
         >
-          Voltar ao calendário
+          {t.voltar}
         </button>
       </div>
     </div>

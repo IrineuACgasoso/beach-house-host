@@ -5,6 +5,7 @@
 import { isoValida, contarNoites, somarDias, JANELA_RESERVA_DIAS, MAX_NOITES } from './datas.js';
 import { numeroComPais } from './telefone.js';
 import { CASA } from './casa.js';
+import { textosComuns } from './textos.js';
 import { minimoNoitesPara, validarHospedes } from './precos.js';
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -12,7 +13,8 @@ const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const texto = (valor) => (typeof valor === 'string' ? valor.trim() : '');
 
 /** Valida e normaliza só os dados de contato (o formulário usa enquanto a pessoa preenche). */
-export function validarContato(corpo) {
+export function validarContato(corpo, idioma) {
+  const mensagens = textosComuns(idioma).validacao;
   const erros = {};
 
   const nome = texto(corpo?.nome).replace(/\s+/g, ' ');
@@ -21,18 +23,18 @@ export function validarContato(corpo) {
   const telefoneDigitos = telefone.replace(/\D/g, '');
   const observacoes = texto(corpo?.observacoes);
 
-  if (nome.length < 2) erros.nome = 'Informe seu nome.';
-  else if (nome.length > 100) erros.nome = 'Nome muito longo.';
+  if (nome.length < 2) erros.nome = mensagens.nomeCurto;
+  else if (nome.length > 100) erros.nome = mensagens.nomeLongo;
 
-  if (!REGEX_EMAIL.test(email) || email.length > 254) erros.email = 'Informe um e-mail válido.';
+  if (!REGEX_EMAIL.test(email) || email.length > 254) erros.email = mensagens.email;
 
   if (telefone.length > 30 || !numeroComPais(telefone)) {
-    erros.telefone = 'Informe um WhatsApp com DDD (de outro país, comece com +).';
+    erros.telefone = mensagens.telefone;
   }
 
-  if (observacoes.length > 1000) erros.observacoes = 'Use no máximo 1000 caracteres.';
+  if (observacoes.length > 1000) erros.observacoes = mensagens.observacoes;
 
-  if (corpo?.consentimento !== true) erros.consentimento = 'É preciso aceitar a política de privacidade.';
+  if (corpo?.consentimento !== true) erros.consentimento = mensagens.consentimento;
 
   return { erros, dados: { nome, email, telefone, telefoneDigitos, observacoes } };
 }
@@ -41,29 +43,30 @@ export function validarContato(corpo) {
  * Valida e normaliza o corpo de um pedido de reserva.
  * @returns {{ ok: boolean, erros: Record<string,string>, dados: object }}
  */
-export function validarPedidoReserva(corpo, { hoje, casa = CASA }) {
-  const { erros, dados: contato } = validarContato(corpo);
+export function validarPedidoReserva(corpo, { hoje, casa = CASA, idioma }) {
+  const mensagens = textosComuns(idioma).validacao;
+  const { erros, dados: contato } = validarContato(corpo, idioma);
   const dataInicio = texto(corpo?.dataInicio);
   const dataFim = texto(corpo?.dataFim);
 
   if (!isoValida(dataInicio) || !isoValida(dataFim)) {
-    erros.datas = 'Datas inválidas.';
+    erros.datas = mensagens.datas;
   } else if (dataInicio < hoje) {
-    erros.datas = 'O check-in não pode ser no passado.';
+    erros.datas = mensagens.passado;
   } else if (dataFim <= dataInicio) {
-    erros.datas = 'O check-out precisa ser depois do check-in.';
+    erros.datas = mensagens.ordem;
   } else if (dataInicio > somarDias(hoje, JANELA_RESERVA_DIAS)) {
-    erros.datas = 'Ainda não abrimos a agenda para esse período.';
+    erros.datas = mensagens.janela;
   } else if (contarNoites(dataInicio, dataFim) > MAX_NOITES) {
-    erros.datas = `O período máximo por pedido é de ${MAX_NOITES} noites.`;
+    erros.datas = mensagens.maximo(MAX_NOITES);
   } else {
     const minimo = minimoNoitesPara(dataInicio, dataFim, casa);
     if (contarNoites(dataInicio, dataFim) < minimo) {
-      erros.datas = `A estadia mínima para esse período é de ${minimo} noites.`;
+      erros.datas = mensagens.minimo(minimo);
     }
   }
 
-  const { hospedes, erro: erroHospedes } = validarHospedes(corpo?.hospedes, casa);
+  const { hospedes, erro: erroHospedes } = validarHospedes(corpo?.hospedes, casa, idioma);
   if (erroHospedes) erros.hospedes = erroHospedes;
 
   return {

@@ -2,6 +2,9 @@
 // ⚙️ CONFIGURAÇÃO DA CASA — fonte única usada pelo site (widget de reserva) e pela API (validação).
 // Mudou um preço ou uma regra? Edite AQUI e faça o deploy: site e servidor passam a usar o mesmo valor.
 //
+// Se GOOGLE_SHEETS_ID estiver definida, `minimoNoites`, `precos` e `temporadas` vêm da planilha e os daqui
+// são ignorados (ver "Planilha de preços" em docs/PLANO.md).
+//
 // 🙋 Valores marcados com 🙋 são EXEMPLOS e precisam ser confirmados antes de publicar.
 
 export const CASA = {

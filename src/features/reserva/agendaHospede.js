@@ -1,21 +1,21 @@
-// baixa o .ics da estadia ("Adicionar à minha agenda").
+// Baixa o .ics da estadia ("Adicionar à minha agenda").
 import { gerarIcs } from '../../../shared/ics.js';
-import { descreverHospedes } from '../../../shared/precos.js';
 import { CASA } from '../../../shared/casa.js';
-import { LOCALIZACAO } from '../../data/conteudo';
 
-export function baixarIcs({ dataInicio, dataFim, hospedes }) {
+/** i: objeto devolvido por useIdioma() */
+export function baixarIcs({ dataInicio, dataFim, hospedes }, i) {
+  const { enviado: t } = i.t;
   const conteudo = gerarIcs({
     dataInicio,
     dataFim,
     uid: `${crypto.randomUUID()}@casa210`,
-    titulo: `${CASA.nome} (aguardando confirmação)`,
+    titulo: `${CASA.nome} ${t.icsTitulo}`,
     descricao: [
-      `Check-in a partir das ${CASA.horarios.checkIn}, check-out até as ${CASA.horarios.checkOut}.`,
-      descreverHospedes(hospedes),
-      'Pedido enviado pelo site. A reserva só vale depois de confirmada.',
+      t.icsHorarios(i.hora(CASA.horarios.checkIn), i.hora(CASA.horarios.checkOut)),
+      i.hospedes(hospedes),
+      t.icsAviso,
     ].join('\n'),
-    local: LOCALIZACAO.regiao,
+    local: i.conteudo.LOCALIZACAO.regiao,
   });
   const url = URL.createObjectURL(new Blob([conteudo], { type: 'text/calendar;charset=utf-8' }));
   const link = document.createElement('a');

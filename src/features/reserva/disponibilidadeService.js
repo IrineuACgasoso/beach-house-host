@@ -1,6 +1,6 @@
-// Busca as noites ocupadas pela nossa API (que lê o Google Agenda no servidor).
+// Busca as noites ocupadas e os preços em vigor pela nossa API (que lê o Google no servidor).
 
-export async function buscarDatasReservadas() {
+export async function buscarDisponibilidade() {
   const resposta = await fetch('/api/disponibilidade', { headers: { Accept: 'application/json' } });
   const tipo = resposta.headers.get('content-type') || '';
 
@@ -8,6 +8,7 @@ export async function buscarDatasReservadas() {
     throw new Error(`Disponibilidade indisponível (HTTP ${resposta.status})`);
   }
 
-  const { datasOcupadas } = await resposta.json();
-  return Array.isArray(datasOcupadas) ? datasOcupadas : [];
+  const { datasOcupadas, casa } = await resposta.json();
+  if (!Array.isArray(datasOcupadas) || !casa) throw new Error('Resposta de disponibilidade incompleta');
+  return { datasOcupadas, casa };
 }

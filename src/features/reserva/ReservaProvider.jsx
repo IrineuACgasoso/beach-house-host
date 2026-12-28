@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ReservaContext } from './ReservaContext';
+import { useDisponibilidade } from './useDisponibilidade';
 import { dataParaIso } from '../../../shared/datas.js';
 import { calcularOrcamento } from '../../../shared/precos.js';
 
@@ -10,11 +11,14 @@ export default function ReservaProvider({ children }) {
   const [periodo, setPeriodo] = useState([null, null]);
   const [hospedes, setHospedes] = useState(HOSPEDES_INICIAIS);
 
-  const valor = useMemo(() => {
+  const disponibilidade = useDisponibilidade();
+  const { casa } = disponibilidade;
+
+  const estadia = useMemo(() => {
     const [inicio, fim] = periodo;
     const dataInicio = inicio ? dataParaIso(inicio) : null;
     const dataFim = fim ? dataParaIso(fim) : null;
-    const orcamento = dataInicio && dataFim ? calcularOrcamento({ dataInicio, dataFim, hospedes }) : null;
+    const orcamento = casa && dataInicio && dataFim ? calcularOrcamento({ dataInicio, dataFim, hospedes }, casa) : null;
     return {
       periodo,
       setPeriodo,
@@ -25,7 +29,7 @@ export default function ReservaProvider({ children }) {
       dataFim,
       orcamento,
     };
-  }, [periodo, hospedes]);
+  }, [periodo, hospedes, casa]);
 
-  return <ReservaContext.Provider value={valor}>{children}</ReservaContext.Provider>;
+  return <ReservaContext.Provider value={{ ...estadia, ...disponibilidade }}>{children}</ReservaContext.Provider>;
 }

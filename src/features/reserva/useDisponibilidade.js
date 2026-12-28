@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
-import { buscarDatasReservadas } from './disponibilidadeService';
+import { buscarDisponibilidade } from './disponibilidadeService';
+import { CASA } from '../../../shared/casa.js';
 
-/** Noites ocupadas da agenda. Em caso de erro, `erro` fica true: nunca tratamos a agenda como livre. */
+/**
+ * Noites ocupadas da agenda e preços em vigor (`casa` fica null até chegarem: melhor não mostrar
+ * preço do que mostrar um antigo). Em caso de erro, `erro` fica true: nunca tratamos
+ * a agenda como livre.
+ */
 export function useDisponibilidade() {
   const [datasReservadas, setDatasReservadas] = useState([]);
+  const [casa, setCasa] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(false);
   // Incrementar a versão dispara uma nova consulta à agenda.
@@ -11,10 +17,11 @@ export function useDisponibilidade() {
 
   useEffect(() => {
     let ativo = true;
-    buscarDatasReservadas()
-      .then((datas) => {
+    buscarDisponibilidade()
+      .then(({ datasOcupadas, casa: emVigor }) => {
         if (!ativo) return;
-        setDatasReservadas(datas);
+        setDatasReservadas(datasOcupadas);
+        setCasa({ ...CASA, ...emVigor });
         setErro(false);
       })
       .catch((err) => {
@@ -35,5 +42,7 @@ export function useDisponibilidade() {
     setVersao((v) => v + 1);
   };
 
-  return { datasReservadas, carregando, erro, recarregar };
+  const atualizarPrecos = (emVigor) => setCasa({ ...CASA, ...emVigor });
+
+  return { casa, atualizarPrecos, datasReservadas, carregando, erro, recarregar };
 }

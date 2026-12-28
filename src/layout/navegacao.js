@@ -1,16 +1,16 @@
-// Links das seções da página (usados na barra de navegação e no rodapé).
+// Links das seções da página. O texto de cada um está em `nav`, nos arquivos de src/i18n.
 export const LINKS_NAVEGACAO = [
-  { href: '#espaco', rotulo: 'O Espaço' },
-  { href: '#casa', rotulo: 'A Casa' },
-  { href: '#convivencia', rotulo: 'Convivência' },
-  { href: '#guia', rotulo: 'Guia Local' },
+  { href: '#espaco', chave: 'espaco' },
+  { href: '#casa', chave: 'casa' },
+  { href: '#convivencia', chave: 'convivencia' },
+  { href: '#guia', chave: 'guia' },
 ];
 
 // O rodapé tem espaço para mais atalhos do que a barra de navegação.
 export const LINKS_RODAPE = [
   ...LINKS_NAVEGACAO,
-  { href: '#quartos', rotulo: 'Quartos' },
-  { href: '#localizacao', rotulo: 'Localização' },
-  { href: '#bom-saber', rotulo: 'Bom saber' },
-  { href: '#duvidas', rotulo: 'Dúvidas' },
+  { href: '#quartos', chave: 'quartos' },
+  { href: '#localizacao', chave: 'localizacao' },
+  { href: '#bom-saber', chave: 'bomSaber' },
+  { href: '#duvidas', chave: 'duvidas' },
 ];

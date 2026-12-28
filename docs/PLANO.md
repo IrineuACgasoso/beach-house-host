@@ -106,9 +106,10 @@ O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `s
 - [x] Link do mapa do Rei das Coxinhas corrigido.
 - [ ] 🙋 `icon.png`, `logo.png` e `watermark.png` em `src/assets` não são usados: apagar ou guardar em outro lugar?
 
-### ⬜ Etapa 7 — Opcionais
-- [ ] Inglês/espanhol (muitos turistas argentinos em Maragogi).
-- [ ] Preços editáveis sem deploy (Google Sheets ou Vercel Edge Config).
+### 🔶 Etapa 7 — Opcionais
+- [x] Inglês (`/en/`) e espanhol (`/es/`): site, formulário, e-mails ao hóspede, política de privacidade e páginas próprias para o Google. O anfitrião continua lendo tudo em português e vê o idioma do hóspede no pedido.
+- [x] Preços editáveis sem deploy por planilha do Google (opcional). Se o preço mudar com o formulário aberto, o total é atualizado na tela e o hóspede confirma de novo.
+- [ ] 🙋 Peça para alguém que fale bem inglês e espanhol ler as traduções, principalmente a política de privacidade.
 - [ ] Pagamento de sinal via Pix (Mercado Pago) com confirmação automática.
 
 ---
@@ -141,6 +142,22 @@ Sem estas variáveis o site funciona como antes; cada uma liga um recurso (detal
 3. **`RESEND_FROM_EMAIL`** (e `RESEND_REPLY_TO`): depois de verificar um domínio no Resend.
 4. **Limite por IP de verdade:** o do código conta por instância da função. Na Vercel, em *Firewall*, crie uma regra de *rate limit* para `/api/reservar`.
 5. Leia `public/privacidade.html` e confirme o texto (quem é o responsável pelos dados e por quanto tempo ficam guardados).
+
+---
+
+## Planilha de preços (Etapa 7, opcional)
+1. No Google Cloud, no mesmo projeto da service account, ative a **Google Sheets API**.
+2. Crie uma planilha com duas abas, chamadas exatamente **Preços** e **Temporadas**. Os modelos estão em `docs/planilha/` (*Arquivo → Importar → Inserir novas páginas*); confira os nomes das abas depois de importar.
+3. Compartilhe a planilha com o e-mail da service account (`CLOUD_RESERVE_MANAGER_MAIL`) como **Leitor**. Não precisa deixá-la pública.
+4. Na Vercel, defina **`GOOGLE_SHEETS_ID`** (o código do endereço, entre `/d/` e `/edit`) e faça um novo deploy.
+
+Como preencher **Temporadas**:
+- A primeira linha que contém a noite vale: deixe as mais específicas em cima.
+- `De` e `Até` são a primeira e a última **noite**. `27/12` repete todo ano; `27/12/2026` vale só naquele ano.
+- Carnaval com as datas vazias é calculado sozinho a cada ano.
+- Mínimo de noites vazio usa o mínimo geral da aba Preços.
+
+A mudança aparece no site em alguns minutos. Se houver um valor inválido, o site usa a última leitura boa; sem nenhuma, a agenda mostra "Não foi possível carregar" em vez de um preço errado. O motivo, com a célula, fica nos *Logs* da Vercel.
 
 ---
 
