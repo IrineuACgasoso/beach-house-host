@@ -57,13 +57,15 @@ O núcleo do produto é o pedido de reserva; tudo o que vem depois depende dele 
 
 **Ação sua após o deploy:** ver "Checklist de deploy da Etapa 1" no fim do arquivo.
 
-### ⬜ Etapa 2 — Configuração da casa + widget de reserva de verdade 🙋
-- [ ] `src/config/casa.js`: fonte única com capacidade, horários, mínimo de noites, preços por temporada (alta/baixa/feriados), taxa de limpeza, hóspedes extras.
-- [ ] Widget estilo app: **"R$ X / noite"**, datas, **seletor de hóspedes** (adultos/crianças/bebês), **resumo de valores** (diárias × noites, limpeza, total), aviso de mínimo de noites por temporada.
-- [ ] Preço por noite exibido nos próprios dias do calendário (opcional).
-- [ ] **Barra fixa no celular** com preço + "Reservar".
-- [ ] Validação de preço/mínimo/capacidade também no servidor.
-- [ ] Mensagem do WhatsApp pré-preenchida com datas, hóspedes e valor.
+### ✅ Etapa 2 — Configuração da casa + widget de reserva de verdade 🙋
+- [x] `shared/casa.js` (em `shared/` para o site e a API usarem a mesma fonte): capacidade, horários, mínimo de noites, temporadas (datas fixas, anuais ou Carnaval calculado automaticamente), taxa de limpeza, hóspedes extras.
+- [x] Widget estilo app: preço "a partir de / noite", seletor de hóspedes (adultos/crianças/bebês), resumo de valores por temporada, aviso de mínimo de noites.
+- [x] Preço por noite nos próprios dias do calendário; check-outs abaixo do mínimo ficam bloqueados.
+- [x] Barra fixa no celular com preço + "Reservar".
+- [x] Servidor valida mínimo/capacidade, recalcula o orçamento (409 `PRECO_ALTERADO` se o site estava desatualizado) e grava hóspedes + total no evento e no e-mail.
+- [x] WhatsApp pré-preenchido com datas, hóspedes e valor.
+
+**🙋 Ação sua:** os valores em `shared/casa.js` marcados com 🙋 são EXEMPLOS — confirme antes do deploy.
 
 ### ⬜ Etapa 3 — Conteúdo que vende 🙋
 - [ ] "Onde você vai dormir": cartões por quarto com foto e camas.

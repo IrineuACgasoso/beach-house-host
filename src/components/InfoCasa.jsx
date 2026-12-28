@@ -1,15 +1,16 @@
 import { Wifi, Home, Snowflake, MapPin, ShieldCheck, Waves, BedDouble, Tv, Accessibility, Check } from 'lucide-react';
 import CabecalhoSecao from './ui/CabecalhoSecao';
+import { CASA } from '../../shared/casa.js';
 
 const numeros = [
-  { valor: '10', rotulo: 'Hóspedes' },
+  { valor: String(CASA.capacidade.maxHospedes), rotulo: 'Hóspedes' },
   { valor: '5', rotulo: 'Quartos' },
   { valor: '2', rotulo: 'Suítes' },
   { valor: '<100m', rotulo: 'Da praia' },
 ];
 
 const comodidades = [
-  { icone: Home, texto: 'Acomoda até 10 pessoas confortavelmente' },
+  { icone: Home, texto: `Acomoda até ${CASA.capacidade.maxHospedes} pessoas confortavelmente` },
   { icone: BedDouble, texto: '5 quartos (sendo 2 suítes)' },
   { icone: Waves, texto: 'Piscina privativa & Espaço Gourmet com Churrasqueira' },
   { icone: Snowflake, texto: 'Ambientes climatizados (Ar-condicionado nos quartos e sala)' },

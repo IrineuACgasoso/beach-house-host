@@ -3,6 +3,7 @@
 import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { hojeIso, somarDias } from '../shared/datas.js';
+import { CASA_SIMPLES } from './fixtures/casaTeste.js';
 
 const estado = { eventos: [], inseridos: [], consultas: [], falharGoogle: false };
 
@@ -19,6 +20,12 @@ mock.module(new URL('../api/_lib/google.js', import.meta.url).href, {
       return { id: 'evt1' };
     },
   },
+});
+
+// Preços fixos (diária 500, limpeza 100, 4 incluídos, extra 50) e sem temporadas/mínimo,
+// para o resultado não depender da data em que os testes rodam.
+mock.module(new URL('../shared/casa.js', import.meta.url).href, {
+  exports: { CASA: CASA_SIMPLES },
 });
 
 const { default: reservar } = await import('../api/reservar.js');
@@ -51,6 +58,8 @@ const pedido = (extra = {}) => ({
     observacoes: '<script>alert(1)</script>',
     dataInicio: amanha,
     dataFim: somarDias(amanha, 3),
+    hospedes: { adultos: 2, criancas: 0, bebes: 1 },
+    totalEstimado: 1600, // 3 × 500 + limpeza 100
     ...extra,
   },
 });
@@ -91,6 +100,32 @@ test('reservar: pedido válido cria solicitação pendente e notifica com HTML e
   assert.ok(html.includes('&lt;script&gt;'));
   assert.ok(html.includes('https://wa.me/5582999991234'));
   assert.equal(emailsEnviados[0].reply_to, 'maria@exemplo.com');
+
+  // Hóspedes e valores calculados no servidor
+  assert.match(evento.description, /2 adultos, 1 bebê/);
+  assert.match(evento.description, /Total estimado: R\$\s1\.600/);
+  assert.match(html, /Total estimado/);
+  assert.match(emailsEnviados[0].subject, /R\$\s1\.600/);
+});
+
+test('reservar: total diferente do servidor (preço mudou) -> 409 sem inserir', async () => {
+  const res = await chamar(reservar, pedido({ totalEstimado: 999 }));
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.corpo.codigo, 'PRECO_ALTERADO');
+  assert.equal(res.corpo.total, 1600);
+  assert.equal(estado.inseridos.length, 0);
+});
+
+test('reservar: sem totalEstimado o servidor usa o próprio cálculo', async () => {
+  const res = await chamar(reservar, pedido({ totalEstimado: undefined }));
+  assert.equal(res.statusCode, 201);
+});
+
+test('reservar: acima da capacidade -> 400', async () => {
+  const res = await chamar(reservar, pedido({ hospedes: { adultos: 11, criancas: 0, bebes: 0 } }));
+  assert.equal(res.statusCode, 400);
+  assert.ok(res.corpo.campos.hospedes);
+  assert.equal(estado.inseridos.length, 0);
 });
 
 test('reservar: dados inválidos -> 400 com erros por campo, sem tocar na agenda', async () => {

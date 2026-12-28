@@ -3,6 +3,8 @@
 // apenas para dar feedback mais rápido.
 
 import { isoValida, contarNoites, somarDias, JANELA_RESERVA_DIAS, MAX_NOITES } from './datas.js';
+import { CASA } from './casa.js';
+import { minimoNoitesPara, validarHospedes } from './precos.js';
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -12,7 +14,7 @@ const texto = (valor) => (typeof valor === 'string' ? valor.trim() : '');
  * Valida e normaliza o corpo de um pedido de reserva.
  * @returns {{ ok: boolean, erros: Record<string,string>, dados: object }}
  */
-export function validarPedidoReserva(corpo, { hoje }) {
+export function validarPedidoReserva(corpo, { hoje, casa = CASA }) {
   const erros = {};
 
   const nome = texto(corpo?.nome).replace(/\s+/g, ' ');
@@ -44,11 +46,19 @@ export function validarPedidoReserva(corpo, { hoje }) {
     erros.datas = 'Ainda não abrimos a agenda para esse período.';
   } else if (contarNoites(dataInicio, dataFim) > MAX_NOITES) {
     erros.datas = `O período máximo por pedido é de ${MAX_NOITES} noites.`;
+  } else {
+    const minimo = minimoNoitesPara(dataInicio, dataFim, casa);
+    if (contarNoites(dataInicio, dataFim) < minimo) {
+      erros.datas = `A estadia mínima para esse período é de ${minimo} noites.`;
+    }
   }
+
+  const { hospedes, erro: erroHospedes } = validarHospedes(corpo?.hospedes, casa);
+  if (erroHospedes) erros.hospedes = erroHospedes;
 
   return {
     ok: Object.keys(erros).length === 0,
     erros,
-    dados: { nome, email, telefone, telefoneDigitos, observacoes, dataInicio, dataFim },
+    dados: { nome, email, telefone, telefoneDigitos, observacoes, dataInicio, dataFim, hospedes },
   };
 }

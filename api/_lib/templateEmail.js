@@ -1,5 +1,6 @@
 // api/_lib/templateEmail.js
 import { isoParaBrasileiro, contarNoites } from '../../shared/datas.js';
+import { descreverHospedes, formatarMoeda } from '../../shared/precos.js';
 
 /** Escapa texto do usuário antes de colocá-lo no HTML do e-mail. */
 export function escaparHtml(valor = '') {
@@ -15,7 +16,38 @@ const VERDE = '#2C4C3B';
 const AREIA = '#C69C6D';
 const AREIA_ESCURA = '#9A7346';
 
-export function gerarTemplateEmailReserva({ nome, dataInicio, dataFim, telefone, email, observacoes, linkWhatsAppDoCliente }) {
+function linhaValor(rotulo, valor, destaque = false) {
+  const estilo = destaque
+    ? `font-weight: bold; color: ${VERDE}; font-size: 16px; border-top: 1px solid #e2e8f0; padding-top: 10px;`
+    : '';
+  return `
+    <tr>
+      <td style="padding: 4px 0; ${estilo}">${rotulo}</td>
+      <td style="padding: 4px 0; text-align: right; ${estilo}">${valor}</td>
+    </tr>`;
+}
+
+function tabelaValores(orcamento) {
+  if (!orcamento) return '';
+  const linhas = orcamento.linhas.map((l) =>
+    linhaValor(
+      `${formatarMoeda(l.valorNoite)} × ${l.noites} ${l.noites === 1 ? 'noite' : 'noites'}${l.temporada ? ` <span style="color: #94a3b8;">(${escaparHtml(l.temporada)})</span>` : ''}`,
+      formatarMoeda(l.total)
+    )
+  );
+  if (orcamento.taxaHospedesExtras > 0) {
+    linhas.push(linhaValor(`Hóspedes extras (${orcamento.hospedesExtras})`, formatarMoeda(orcamento.taxaHospedesExtras)));
+  }
+  if (orcamento.taxaLimpeza > 0) linhas.push(linhaValor('Taxa de limpeza', formatarMoeda(orcamento.taxaLimpeza)));
+  linhas.push(linhaValor('Total estimado', formatarMoeda(orcamento.total), true));
+
+  return `
+        <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 24px;">Valores</h3>
+        <table role="presentation" style="width: 100%; border-collapse: collapse; font-size: 14px;">${linhas.join('')}
+        </table>`;
+}
+
+export function gerarTemplateEmailReserva({ nome, dataInicio, dataFim, hospedes, orcamento, telefone, email, observacoes, linkWhatsAppDoCliente }) {
   const noites = contarNoites(dataInicio, dataFim);
   const n = escaparHtml(nome);
   const obs = observacoes ? escaparHtml(observacoes).replace(/\n/g, '<br>') : 'Nenhuma observação enviada.';
@@ -36,6 +68,8 @@ export function gerarTemplateEmailReserva({ nome, dataInicio, dataFim, telefone,
           <span style="color: ${AREIA_ESCURA}; font-weight: bold;">${isoParaBrasileiro(dataFim)}</span>
           (${noites} ${noites === 1 ? 'noite' : 'noites'})
         </p>
+        ${hospedes ? `<p style="margin: 8px 0;"><strong>👥 Hóspedes:</strong> ${escaparHtml(descreverHospedes(hospedes))}</p>` : ''}
+${tabelaValores(orcamento)}
 
         <h3 style="color: ${VERDE}; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-top: 24px;">Contato</h3>
         <p style="margin: 8px 0;"><strong>📞 WhatsApp:</strong> ${escaparHtml(telefone)}</p>

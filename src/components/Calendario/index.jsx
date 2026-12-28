@@ -1,12 +1,25 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Calendar from 'react-calendar';
-import { Loader2, ArrowRight, ChevronLeft, ChevronRight, RotateCcw, CloudOff, AlertCircle } from 'lucide-react';
+import { Loader2, ArrowRight, ChevronLeft, ChevronRight, RotateCcw, CloudOff, AlertCircle, Moon, Clock } from 'lucide-react';
 
 import { buscarDatasReservadas } from '../../services/disponibilidadeService';
-import { verificarDiaDesabilitado, obterClasseDoAzulejo } from '../../services/calendarRules';
-import { dataParaIso, isoParaData, somarDias, contarNoites, JANELA_RESERVA_DIAS } from '../../../shared/datas.js';
+import { verificarDiaDesabilitado, obterClasseDoAzulejo, existeCheckoutValido } from '../../services/calendarRules';
+import { linkWhatsApp, mensagemReserva } from '../../services/contato';
+import { dataParaIso, isoParaData, somarDias, JANELA_RESERVA_DIAS } from '../../../shared/datas.js';
+import { CASA } from '../../../shared/casa.js';
+import {
+  diariaAPartirDe,
+  formatarMoeda,
+  minimoDaNoite,
+  minimoNoitesPara,
+  precoDaNoite,
+  temporadaDaNoite,
+} from '../../../shared/precos.js';
+import { useReserva } from '../Reserva/ReservaContext';
 
 import CheckInOut from './CheckInOut';
+import SeletorHospedes from './SeletorHospedes';
+import ResumoValores from './ResumoValores';
 import LegendaCalendario from './LegendaCalendario';
 import FormularioReserva from './FormularioReserva';
 
@@ -14,8 +27,24 @@ import FormularioReserva from './FormularioReserva';
 import 'react-calendar/dist/Calendar.css';
 import './Calendario.css';
 
+// O calendário aplica o mínimo de noites de shared/casa.js ao escolher o check-out.
+const REGRAS = { minimoNoitesPara };
+
+/** '15:00' -> '15h' · '14:30' -> '14h30' */
+const formatarHora = (hora) => {
+  const [h, m] = hora.split(':');
+  return m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`;
+};
+
+/** Preço curto para caber no quadradinho do dia: 1800 -> '1.800' */
+const precoCurto = (valor) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(valor);
+
+const PRECO_PADRAO = CASA.precos.diaria;
+
 export default function Calendario() {
-  const [periodoSelecionado, setPeriodoSelecionado] = useState([null, null]);
+  const { periodo, setPeriodo, limparPeriodo, hospedes, setHospedes, dataInicio: inicioIso, dataFim: fimIso, orcamento } =
+    useReserva();
+
   const [datasReservadas, setDatasReservadas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   // Se a agenda não carregar, NÃO mostramos tudo como livre: exibimos o erro e um "tentar de novo".
@@ -56,58 +85,99 @@ export default function Calendario() {
     setVersaoAgenda((v) => v + 1);
   };
 
+  const [dataInicio, dataFim] = periodo;
+
+  // Ao escolher o check-out, traz o resumo de valores e o botão para a tela
+  // (no desktop o card rola por dentro; no celular, a página).
+  const resumoRef = useRef(null);
+  useEffect(() => {
+    if (fimIso) resumoRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [fimIso]);
+
   const handleDiaClicado = (date) => {
     setAviso(null);
-    const [inicio, fim] = periodoSelecionado;
 
-    if (inicio && fim) {
-      setPeriodoSelecionado([null, null]);
+    if (dataInicio && dataFim) {
+      limparPeriodo();
       return;
     }
 
-    if (!inicio) {
-      setPeriodoSelecionado([date, null]);
+    if (!dataInicio) {
+      setPeriodo([date, null]);
       return;
     }
 
-    if (inicio && !fim) {
-      if (date.getTime() === inicio.getTime()) {
-        setPeriodoSelecionado([null, null]);
-        return;
-      }
-      setPeriodoSelecionado([inicio, date]);
+    if (date.getTime() === dataInicio.getTime()) {
+      limparPeriodo();
+      return;
     }
+    setPeriodo([dataInicio, date]);
   };
 
-  const [dataInicio, dataFim] = periodoSelecionado || [null, null];
-  const noites = dataInicio && dataFim ? contarNoites(dataParaIso(dataInicio), dataParaIso(dataFim)) : 0;
   const dataMaxima = isoParaData(somarDias(dataParaIso(new Date()), JANELA_RESERVA_DIAS));
 
+  const diaDesabilitado = (props) => verificarDiaDesabilitado(props, datasReservadas, periodo, REGRAS);
+
+  // Preço da noite embaixo de cada dia livre
+  const conteudoDoDia = (props) => {
+    if (props.view !== 'month' || diaDesabilitado(props)) return null;
+    const dia = dataParaIso(props.date);
+    if (datasReservadas.includes(dia)) return null;
+    const { valor } = precoDaNoite(dia);
+    return (
+      <span className={`tile-preco ${valor > PRECO_PADRAO ? 'tile-preco--alta' : ''}`} aria-hidden="true">
+        {precoCurto(valor)}
+      </span>
+    );
+  };
+
+  // Escolhendo o check-out: mostra o mínimo de noites (ou avisa se não há janela suficiente)
+  const escolhendoSaida = Boolean(inicioIso && !fimIso);
+  const minimoCheckIn = escolhendoSaida ? minimoDaNoite(inicioIso) : null;
+  const temporadaCheckIn = escolhendoSaida ? temporadaDaNoite(inicioIso)?.nome : null;
+  const semSaidaPossivel = escolhendoSaida && !existeCheckoutValido(inicioIso, datasReservadas, REGRAS);
+
+  const usaMedia = orcamento && orcamento.linhas.length > 1;
+
   return (
-    <div className="relative flex w-full flex-col gap-5 overflow-hidden rounded-[2rem] bg-white p-6 shadow-elevada ring-1 ring-verde-casa/5 sm:p-7">
+    // No desktop o card é fixo (sticky): limitado à altura da tela, rola por dentro se precisar.
+    <div className="relative flex w-full flex-col gap-5 overflow-hidden rounded-[2rem] bg-white p-6 shadow-elevada ring-1 ring-verde-casa/5 [scrollbar-width:thin] sm:p-7 lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto">
       {exibirFormulario ? (
         <FormularioReserva
-          dataInicio={dataInicio}
-          dataFim={dataFim}
-          noites={noites}
-          onVoltar={() => {
+          onVoltar={() => setExibirFormulario(false)}
+          onConcluir={() => {
             setExibirFormulario(false);
-            setPeriodoSelecionado([null, null]);
+            limparPeriodo();
+            carregarDatas();
           }}
           onDatasIndisponiveis={(mensagem) => {
             setExibirFormulario(false);
-            setPeriodoSelecionado([null, null]);
+            limparPeriodo();
             setAviso(mensagem);
             carregarDatas();
           }}
         />
       ) : (
         <>
+          {/* Preço em destaque, como nos apps de aluguel */}
           <div className="flex items-start justify-between gap-4">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-casa">Reservas</span>
-              <h2 className="mt-1 font-display text-2xl font-medium text-verde-casa">Escolha suas datas</h2>
-              <p className="mt-1 text-sm text-slate-500">Selecione o dia de chegada e o de saída.</p>
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-onda-casa">
+                {orcamento ? 'Sua estadia' : 'A partir de'}
+              </span>
+              <p className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-display text-3xl font-medium text-verde-casa">
+                  {formatarMoeda(orcamento ? orcamento.mediaPorNoite : diariaAPartirDe())}
+                </span>
+                <span className="text-sm text-slate-500">/ noite{usaMedia ? ' (média)' : ''}</span>
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                {orcamento
+                  ? `${orcamento.noites} ${orcamento.noites === 1 ? 'noite' : 'noites'} · total ${formatarMoeda(orcamento.total)}`
+                  : escolhendoSaida
+                    ? 'Agora escolha o dia de saída.'
+                    : 'Escolha as datas para ver o total.'}
+              </p>
             </div>
             {!erroCarregamento && <span className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-verde-claro px-2.5 py-1 text-[11px] font-semibold text-verde-casa">
               <span className="relative flex size-2">
@@ -118,13 +188,34 @@ export default function Calendario() {
             </span>}
           </div>
 
-          <CheckInOut dataInicio={dataInicio} dataFim={dataFim} />
+          <div className="flex flex-col gap-2">
+            <CheckInOut dataInicio={dataInicio} dataFim={dataFim} />
+            <SeletorHospedes hospedes={hospedes} onChange={setHospedes} />
+          </div>
 
           {aviso && (
             <div role="alert" className="flex animate-fade-up items-start gap-3 rounded-2xl bg-areia-bg px-4 py-3 text-sm text-areia-escura ring-1 ring-areia-casa/30">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
               <p>{aviso}</p>
             </div>
+          )}
+
+          {escolhendoSaida && !carregando && !erroCarregamento && (
+            semSaidaPossivel ? (
+              <div role="alert" className="flex animate-fade-up items-start gap-3 rounded-2xl bg-areia-bg px-4 py-3 text-sm text-areia-escura ring-1 ring-areia-casa/30">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <p>
+                  Não há noites livres suficientes a partir dessa data (mínimo de {minimoCheckIn} noites). Escolha outro
+                  dia de chegada.
+                </p>
+              </div>
+            ) : (
+              <p className="flex animate-fade-in items-center gap-2 rounded-2xl bg-onda-clara/60 px-4 py-2.5 text-xs font-medium text-verde-casa">
+                <Moon className="size-3.5 shrink-0" />
+                Estadia mínima de {minimoCheckIn} {minimoCheckIn === 1 ? 'noite' : 'noites'}
+                {temporadaCheckIn ? ` · ${temporadaCheckIn}` : ''}
+              </p>
+            )
           )}
 
           {carregando ? (
@@ -151,16 +242,17 @@ export default function Calendario() {
             </div>
           ) : (
             <div
-              className={`custom-calendar-wrapper ${dataInicio && !dataFim ? 'is-selecting-checkout' : ''} ${
-                dataInicio && dataFim ? 'has-range-selected' : ''
+              className={`custom-calendar-wrapper ${escolhendoSaida ? 'is-selecting-checkout' : ''} ${
+                orcamento ? 'has-range-selected' : ''
               }`}
             >
               <Calendar
                 onClickDay={handleDiaClicado}
                 value={dataInicio && dataFim ? [dataInicio, dataFim] : dataInicio}
                 selectRange={false}
-                tileClassName={(props) => obterClasseDoAzulejo(props, datasReservadas, periodoSelecionado)}
-                tileDisabled={(props) => verificarDiaDesabilitado(props, datasReservadas, periodoSelecionado)}
+                tileClassName={(props) => obterClasseDoAzulejo(props, datasReservadas, periodo)}
+                tileDisabled={diaDesabilitado}
+                tileContent={conteudoDoDia}
                 minDate={new Date()}
                 maxDate={dataMaxima}
                 minDetail="year"
@@ -173,24 +265,48 @@ export default function Calendario() {
             </div>
           )}
 
-          {dataInicio && dataFim ? (
-            <div className="flex animate-fade-up flex-col gap-2">
-              <button
-                onClick={() => setExibirFormulario(true)}
-                className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-verde-casa py-4 font-semibold text-white shadow-lg shadow-verde-casa/25 transition-colors hover:bg-verde-escuro"
-              >
-                Continuar · {noites} {noites === 1 ? 'noite' : 'noites'}
-                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
-              </button>
-              <button
-                onClick={() => setPeriodoSelecionado([null, null])}
-                className="inline-flex items-center justify-center gap-1.5 py-1 text-xs font-semibold text-slate-400 transition-colors hover:text-areia-escura"
-              >
-                <RotateCcw className="size-3.5" />
-                Limpar datas
-              </button>
+          {orcamento ? (
+            <div ref={resumoRef} className="flex animate-fade-up scroll-mb-6 flex-col gap-4">
+              <ResumoValores orcamento={orcamento} />
+
+              <div className="flex flex-col gap-2">
+                <button
+                  onClick={() => setExibirFormulario(true)}
+                  className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-verde-casa py-4 font-semibold text-white shadow-lg shadow-verde-casa/25 transition-colors hover:bg-verde-escuro"
+                >
+                  Solicitar reserva
+                  <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
+                </button>
+                <p className="text-center text-xs text-slate-400">
+                  Nada é cobrado agora: confirmamos a disponibilidade e combinamos o pagamento com você.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-center gap-4 text-xs font-semibold">
+                <a
+                  href={linkWhatsApp(mensagemReserva({ dataInicio: inicioIso, dataFim: fimIso, hospedes, orcamento }))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-onda-casa transition-colors hover:text-verde-casa"
+                >
+                  Prefere conversar? Enviar pelo WhatsApp
+                </a>
+                <span className="text-slate-200" aria-hidden="true">|</span>
+                <button
+                  onClick={limparPeriodo}
+                  className="inline-flex items-center gap-1.5 text-slate-400 transition-colors hover:text-areia-escura"
+                >
+                  <RotateCcw className="size-3.5" />
+                  Limpar datas
+                </button>
+              </div>
             </div>
           ) : null}
+
+          <p className="flex items-center justify-center gap-2 text-xs text-slate-500">
+            <Clock className="size-3.5 text-onda-casa" />
+            Check-in a partir das {formatarHora(CASA.horarios.checkIn)} · Check-out até {formatarHora(CASA.horarios.checkOut)}
+          </p>
 
           <LegendaCalendario />
         </>

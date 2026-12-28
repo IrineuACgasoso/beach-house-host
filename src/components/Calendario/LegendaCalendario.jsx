@@ -17,6 +17,10 @@ export default function LegendaCalendario() {
         <span className="size-3.5 rounded-md ring-2 ring-inset ring-areia-casa" />
         Hoje
       </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] font-semibold text-areia-escura">R$</span>
+        Diária por dia
+      </div>
     </div>
   );
 }

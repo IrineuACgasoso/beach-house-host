@@ -1,8 +1,11 @@
 // src/components/Calendario/FormularioReserva.jsx
 
 import { useState } from 'react';
-import { ArrowLeft, Loader2, Send, CheckCircle2, CalendarDays, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Loader2, Send, CheckCircle2, CalendarDays, AlertCircle, Users, MessageCircle } from 'lucide-react';
 import { enviarSolicitacaoReserva } from '../../services/agendaService';
+import { linkWhatsApp, mensagemReserva } from '../../services/contato';
+import { descreverHospedes, formatarMoeda } from '../../../shared/precos.js';
+import { useReserva } from '../Reserva/ReservaContext';
 
 const estiloCampo =
   'w-full rounded-xl border-0 bg-areia-clara px-3.5 py-3 text-sm text-slate-800 ring-1 ring-verde-casa/10 transition placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-onda-casa aria-invalid:ring-red-300 aria-invalid:bg-red-50/40';
@@ -20,7 +23,10 @@ function Campo({ id, rotulo, erro, children }) {
   );
 }
 
-export default function FormularioReserva({ dataInicio, dataFim, noites, onVoltar, onDatasIndisponiveis }) {
+export default function FormularioReserva({ onVoltar, onConcluir, onDatasIndisponiveis }) {
+  const { periodo, hospedes, orcamento, dataInicio: inicioIso, dataFim: fimIso } = useReserva();
+  const [dataInicio, dataFim] = periodo;
+  const { noites, total } = orcamento;
   const [formData, setFormData] = useState({
     nome: '',
     email: '',
@@ -46,7 +52,8 @@ export default function FormularioReserva({ dataInicio, dataFim, noites, onVolta
     setErrosCampos({});
 
     try {
-      await enviarSolicitacaoReserva({ ...formData, dataInicio, dataFim });
+      // O servidor recalcula o valor; o total enviado só serve para detectar preço desatualizado.
+      await enviarSolicitacaoReserva({ ...formData, dataInicio, dataFim, hospedes, totalEstimado: total });
       setSucesso(true);
     } catch (error) {
       console.error('Erro ao enviar reserva', error);
@@ -54,9 +61,9 @@ export default function FormularioReserva({ dataInicio, dataFim, noites, onVolta
         onDatasIndisponiveis(error.message);
         return;
       }
-      const { datas, ...campos } = error.campos || {};
+      const { datas, hospedes: erroHospedes, ...campos } = error.campos || {};
       setErrosCampos(campos);
-      setErroGeral(datas || error.message);
+      setErroGeral(datas || erroHospedes || error.message);
     } finally {
       setCarregando(false);
     }
@@ -84,15 +91,27 @@ export default function FormularioReserva({ dataInicio, dataFim, noites, onVolta
         </p>
 
         <p className="text-sm leading-relaxed text-slate-600">
-          Em breve entraremos em contato pelo WhatsApp para confirmar os detalhes.
+          Em breve entraremos em contato pelo WhatsApp para confirmar os detalhes. Quer agilizar? Mande uma
+          mensagem com o resumo do pedido.
         </p>
 
-        <button
-          onClick={onVoltar}
-          className="mt-4 w-full rounded-2xl bg-verde-casa py-4 font-semibold text-white transition-colors hover:bg-verde-escuro"
-        >
-          Voltar ao calendário
-        </button>
+        <div className="mt-4 flex w-full flex-col gap-2">
+          <a
+            href={linkWhatsApp(mensagemReserva({ dataInicio: inicioIso, dataFim: fimIso, hospedes, orcamento }))}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#25D366] py-4 font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            <MessageCircle className="size-5" />
+            Enviar resumo no WhatsApp
+          </a>
+          <button
+            onClick={onConcluir}
+            className="w-full rounded-2xl py-3 text-sm font-semibold text-verde-casa ring-1 ring-verde-casa/15 transition-colors hover:bg-verde-claro"
+          >
+            Voltar ao calendário
+          </button>
+        </div>
       </div>
     );
   }
@@ -114,11 +133,21 @@ export default function FormularioReserva({ dataInicio, dataFim, noites, onVolta
       </div>
 
       {/* Resumo da estadia */}
-      <div className="flex items-center gap-3 rounded-2xl bg-verde-claro px-4 py-3">
-        <CalendarDays className="size-5 shrink-0 text-verde-casa" />
-        <p className="text-sm text-verde-casa">
-          <strong>{inicioFormatado}</strong> → <strong>{fimFormatado}</strong>
-          <span className="text-verde-casa/60"> · {noites} {noites === 1 ? 'noite' : 'noites'}</span>
+      <div className="flex flex-col gap-2 rounded-2xl bg-verde-claro px-4 py-3 text-sm text-verde-casa">
+        <p className="flex items-center gap-3">
+          <CalendarDays className="size-4 shrink-0" />
+          <span>
+            <strong>{inicioFormatado}</strong> → <strong>{fimFormatado}</strong>
+            <span className="text-verde-casa/60"> · {noites} {noites === 1 ? 'noite' : 'noites'}</span>
+          </span>
+        </p>
+        <p className="flex items-center gap-3">
+          <Users className="size-4 shrink-0" />
+          <span>{descreverHospedes(hospedes)}</span>
+        </p>
+        <p className="flex items-baseline justify-between gap-3 border-t border-verde-casa/10 pt-2">
+          <span className="font-semibold">Total estimado</span>
+          <span className="font-display text-lg font-medium tabular-nums">{formatarMoeda(total)}</span>
         </p>
       </div>
 

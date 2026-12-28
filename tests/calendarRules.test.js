@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verificarDiaDesabilitado, obterClasseDoAzulejo } from '../src/services/calendarRules.js';
+import { verificarDiaDesabilitado, obterClasseDoAzulejo, existeCheckoutValido } from '../src/services/calendarRules.js';
 import { dataParaIso, isoParaData, somarDias } from '../shared/datas.js';
 
 const hoje = dataParaIso(new Date());
@@ -40,4 +40,24 @@ test('intervalo completo terminando no dia de virada mostra o fim da seleção',
 test('fora da visão de mês nada é desabilitado nem pintado', () => {
   assert.equal(verificarDiaDesabilitado({ date: d(10), view: 'year' }, ocupadas, [null, null]), false);
   assert.equal(obterClasseDoAzulejo({ date: d(10), view: 'year' }, ocupadas, [null, null]), '');
+});
+
+test('mínimo de noites desabilita check-outs curtos demais', () => {
+  const regras = { minimoNoitesPara: () => 3 };
+  const periodo = [d(1), null];
+  assert.equal(verificarDiaDesabilitado(mes(2), ocupadas, periodo, regras), true);
+  assert.equal(verificarDiaDesabilitado(mes(3), ocupadas, periodo, regras), true);
+  assert.equal(verificarDiaDesabilitado(mes(4), ocupadas, periodo, regras), false);
+  // Sem regras, comportamento antigo
+  assert.equal(verificarDiaDesabilitado(mes(2), ocupadas, periodo), false);
+});
+
+test('existeCheckoutValido detecta janelas menores que o mínimo', () => {
+  const regras = { minimoNoitesPara: () => 3 };
+  // Do +8 até a reserva no +10 só cabem 2 noites
+  assert.equal(existeCheckoutValido(iso(8), ocupadas, regras), false);
+  assert.equal(existeCheckoutValido(iso(7), ocupadas, regras), true);
+  // Depois da reserva não há limite
+  assert.equal(existeCheckoutValido(iso(13), ocupadas, regras), true);
+  assert.equal(existeCheckoutValido(iso(8), ocupadas), true);
 });

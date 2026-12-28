@@ -87,8 +87,13 @@
 /* ---------- Dias ---------- */
 
 .react-calendar__tile {
-  height: 44px;
+  height: 48px;
   padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
   font-size: 0.875rem !important;
   font-weight: 500;
   color: #334155; /* slate-700 */
@@ -212,6 +217,32 @@
   font-weight: 700;
   border-radius: 12px !important;
   box-shadow: 0 6px 16px -6px rgb(44 76 59 / 0.6);
+}
+
+/* ---------- Preço da noite embaixo do dia ---------- */
+
+.tile-preco {
+  display: block;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: #94a3b8; /* slate-400 */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Noites de temporada (acima da diária padrão) */
+.tile-preco--alta {
+  color: var(--raw-areia-escura);
+}
+
+/* Dentro da seleção o preço acompanha a cor do dia */
+.custom-calendar-wrapper .react-calendar__tile--range .tile-preco {
+  color: var(--raw-onda-casa);
+}
+.custom-calendar-wrapper .react-calendar__tile--rangeStart .tile-preco,
+.custom-calendar-wrapper .react-calendar__tile--rangeEnd .tile-preco {
+  color: rgb(255 255 255 / 0.75);
 }
 
 /* ---------- Visão de meses (ao clicar no título) ---------- */
