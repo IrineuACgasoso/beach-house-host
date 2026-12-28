@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verificarDiaDesabilitado, obterClasseDoAzulejo, existeCheckoutValido } from '../src/services/calendarRules.js';
+import { verificarDiaDesabilitado, obterClasseDoAzulejo, existeCheckoutValido } from '../src/features/reserva/calendarRules.js';
 import { dataParaIso, isoParaData, somarDias } from '../shared/datas.js';
 
 const hoje = dataParaIso(new Date());

@@ -98,11 +98,13 @@ O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `s
 
 **Ação sua:** ver "Checklist de deploy da Etapa 5" no fim do arquivo.
 
-### ⬜ Etapa 6 — Qualidade de código e DX
-- [ ] Remover configs mortas (`tailwind.config.js`, `postcss.config.js`, `autoprefixer`).
-- [ ] Organização por domínio (`features/reserva`, `features/galeria`…), componentes de UI base (Botão, Card, Campo).
-- [ ] GitHub Actions: lint + testes + build em cada push/PR.
-- [ ] `.env.example`, README atualizado com screenshots e arquitetura.
+### ✅ Etapa 6 — Qualidade de código e DX
+- [x] Configs e dependências mortas removidas (`tailwind.config.js`, `postcss.config.js`, `autoprefixer`…); `npm audit` sem falhas conhecidas.
+- [x] Organização por domínio (`src/features/{reserva,casa,regiao,contato}`, `src/layout`, `src/ui`) e componentes base: Botao, Cartao, Campo, Aviso.
+- [x] GitHub Actions: lint, testes e build em cada pull request e em cada push na `main`.
+- [x] README com screenshots, arquitetura e "onde mudar o quê"; `.env.example` completo.
+- [x] Link do mapa do Rei das Coxinhas corrigido.
+- [ ] 🙋 `icon.png`, `logo.png` e `watermark.png` em `src/assets` não são usados: apagar ou guardar em outro lugar?
 
 ### ⬜ Etapa 7 — Opcionais
 - [ ] Inglês/espanhol (muitos turistas argentinos em Maragogi).

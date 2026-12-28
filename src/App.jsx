@@ -1,22 +1,22 @@
 import { Analytics } from '@vercel/analytics/react';
-import Navbar from './components/Navbar';
-import Header from './components/Header';
-import Galeria from './components/Galeria';
-import InfoCasa from './components/InfoCasa';
-import Quartos from './components/Quartos';
-import BomSaber from './components/BomSaber';
-import Localizacao from './components/Localizacao';
-import Avaliacoes from './components/Avaliacoes';
-import Anfitriao from './components/Anfitriao';
-import PerguntasFrequentes from './components/PerguntasFrequentes';
-import RegrasCasa from './components/RegrasCasa';
-import Guia from './components/Guia/Guia';
-import Calendario from './components/Calendario/index';
-import Footer from './components/Footer';
-import BotaoWhatsApp from './components/BotaoWhatsApp';
-import ToastProvider from './components/ui/ToastProvider';
-import ReservaProvider from './components/Reserva/ReservaProvider';
-import BarraReservaMobile from './components/Reserva/BarraReservaMobile';
+import Navbar from './layout/Navbar';
+import Header from './layout/Header';
+import Galeria from './features/casa/Galeria';
+import InfoCasa from './features/casa/InfoCasa';
+import Quartos from './features/casa/Quartos';
+import BomSaber from './features/casa/BomSaber';
+import Localizacao from './features/regiao/Localizacao';
+import Avaliacoes from './features/casa/Avaliacoes';
+import Anfitriao from './features/casa/Anfitriao';
+import PerguntasFrequentes from './features/casa/PerguntasFrequentes';
+import RegrasCasa from './features/casa/RegrasCasa';
+import Guia from './features/regiao/Guia';
+import Calendario from './features/reserva/Calendario';
+import Footer from './layout/Footer';
+import BotaoWhatsApp from './features/contato/BotaoWhatsApp';
+import ToastProvider from './ui/ToastProvider';
+import ReservaProvider from './features/reserva/ReservaProvider';
+import BarraReservaMobile from './features/reserva/BarraReservaMobile';
 
 function App() {
   return (

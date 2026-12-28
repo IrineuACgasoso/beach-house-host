@@ -2,7 +2,7 @@
 // (endereço do site, Schema.org, sitemap, robots) e adianta o download da foto de abertura e das fontes.
 import { CASA } from '../shared/casa.js';
 import { COMODIDADES, LOCALIZACAO, QUARTOS } from '../src/data/conteudo.js';
-import { NUMERO_WHATSAPP } from '../src/services/contato.js';
+import { NUMERO_WHATSAPP } from '../src/features/contato/contato.js';
 
 /** Endereço público do site, com a mesma regra dos links de e-mail (api/_lib/links.js). */
 export function urlDoSite(env = process.env) {

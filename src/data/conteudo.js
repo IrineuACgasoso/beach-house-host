@@ -1,4 +1,3 @@
-// src/data/conteudo.js
 // ✏️ TEXTOS DA PÁGINA — edite aqui o que o hóspede lê (preços e regras de reserva ficam em shared/casa.js).
 //
 // 🙋 = precisa ser confirmado ou preenchido por você. O que está `null` ou vazio NÃO aparece no site:

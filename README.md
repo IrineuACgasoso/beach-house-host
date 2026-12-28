@@ -6,10 +6,12 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 
 ## 📸 Demonstração do Projeto
 
-> **Nota:** Adicione aqui um GIF ou imagens mostrando o site em funcionamento.
-> 
-> ![Página Inicial da Casa 210](link_da_imagem_ou_gif_aqui)
-> ![Fluxo de Reserva e Calendário](link_da_imagem_ou_gif_aqui)
+![Página inicial da Casa 210](docs/screenshots/inicio.jpg)
+
+<p>
+  <img src="docs/screenshots/galeria.jpg" alt="Galeria de fotos" width="68%" />
+  <img src="docs/screenshots/celular.jpg" alt="Página inicial no celular" width="20%" />
+</p>
 
 **🌐 Acesso ao vivo:** [Visite o site da Casa 210](https://beach-house-host.vercel.app/)
 
@@ -38,7 +40,38 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 * Node.js (Vercel Serverless Functions para a API)
 * Google Calendar API (Gerenciamento do banco de dados de reservas)
 * Resend API (Serviço de disparo de e-mails HTTP)
-* Vercel (Hospedagem e CI/CD)
+* Vercel (Hospedagem, deploy e Analytics)
+* GitHub Actions (lint, testes e build em cada pull request e na `main`)
+
+---
+
+## 🧭 Arquitetura
+
+```
+api/          Funções da Vercel: disponibilidade, pedido de reserva e confirmar/recusar
+shared/       Regras usadas pelo site E pela API: preços, datas, validação (com testes)
+src/
+  data/       Textos e fotos da página (é aqui que se edita o conteúdo)
+  features/   Uma pasta por domínio: reserva, casa, regiao, contato
+  layout/     Navbar, abertura e rodapé
+  ui/         Componentes base: Botao, Cartao, Campo, Aviso, Foto…
+tests/        Testes da API, do calendário, do conteúdo e do SEO
+vite/seo.js   Schema.org, sitemap, robots e pré-carregamento, gerados no build
+```
+
+**Caminho de um pedido:** o site lê as datas ocupadas em `/api/disponibilidade` e envia o pedido a `/api/reservar`.
+O servidor valida tudo de novo, recalcula o valor, confere conflitos e cria um evento **pendente** no Google Agenda.
+Depois avisa o anfitrião por e-mail, com um link assinado para confirmar ou recusar.
+
+| Quero mudar… | Arquivo |
+|---|---|
+| Preços, temporadas, horários, capacidade | `shared/casa.js` |
+| Quartos, comodidades, perguntas, avaliações | `src/data/conteudo.js` |
+| Fotos | `src/assets/galeria/` |
+| WhatsApp de contato | `src/features/contato/contato.js` |
+| Política de privacidade | `public/privacidade.html` e `shared/privacidade.js` |
+
+O histórico e os próximos passos estão em [docs/PLANO.md](docs/PLANO.md).
 
 ---
 
@@ -47,11 +80,11 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 Se você deseja clonar e rodar este projeto na sua máquina, siga os passos abaixo:
 
 ### Pré-requisitos
-Certifique-se de ter o **Node.js** e o **Git** instalados na sua máquina.
+Certifique-se de ter o **Node.js 24** (ou mais novo) e o **Git** instalados na sua máquina.
 
 ### 1. Clonando o repositório
 ```bash
-git clone https://github./seu-usuario/beach-house-host.git
+git clone https://github.com/IrineuACgasoso/beach-house-host.git
 cd beach-house-host
 ```
 ### 2. Instalando as dependências
@@ -60,7 +93,7 @@ npm install
 ```
 ### 3. Configurando as Variáveis de Ambiente
 Copie o arquivo `.env.example` para `.env.local` e preencha as credenciais do Google Cloud e do Resend.
-Todas as variáveis são lidas **somente no servidor** (`/api`) — nenhuma chave vai para o navegador:
+As chaves secretas são lidas **somente no servidor** (`/api`); só variáveis com prefixo `VITE_` chegam ao navegador. O mínimo para funcionar:
 ```bash
 GOOGLE_CALENDAR_ID="seu_id_do_calendario"
 CLOUD_RESERVE_MANAGER_MAIL="email_do_bot_google_cloud"
@@ -69,9 +102,11 @@ RESEND_TO_EMAIL="seu_email_para_receber_notificacoes"
 RESEND_API_KEY="sua_chave_do_resend"
 ```
 
-### 4. Testes
+### 4. Testes, lint e build
 ```bash
 npm test
+npm run lint
+npm run build
 ```
 
 ### 5. Iniciando o servidor de desenvolvimento
