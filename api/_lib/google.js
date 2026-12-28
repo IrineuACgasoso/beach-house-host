@@ -59,3 +59,21 @@ export async function inserirEvento(evento) {
   });
   return data;
 }
+
+export async function obterEvento(eventId) {
+  const { data } = await clienteAgenda().events.get({
+    calendarId: idDaAgenda(),
+    eventId,
+    fields: 'id,status,summary,start,end,extendedProperties',
+  });
+  return data;
+}
+
+/** Altera só os campos enviados (as propriedades privadas não citadas são mantidas). */
+export async function atualizarEvento(eventId, campos) {
+  await clienteAgenda().events.patch({ calendarId: idDaAgenda(), eventId, requestBody: campos, fields: 'id' });
+}
+
+export async function apagarEvento(eventId) {
+  await clienteAgenda().events.delete({ calendarId: idDaAgenda(), eventId });
+}

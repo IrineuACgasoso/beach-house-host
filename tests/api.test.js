@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { hojeIso, somarDias } from '../shared/datas.js';
 import { CASA_SIMPLES } from './fixtures/casaTeste.js';
 
-const estado = { eventos: [], inseridos: [], consultas: [], falharGoogle: false };
+const estado = { eventos: [], inseridos: [], consultas: [], falharGoogle: false, salvo: null };
 
 mock.module(new URL('../api/_lib/google.js', import.meta.url).href, {
   exports: {
@@ -17,7 +17,24 @@ mock.module(new URL('../api/_lib/google.js', import.meta.url).href, {
     },
     inserirEvento: async (evento) => {
       estado.inseridos.push(evento);
+      estado.salvo = { id: 'evt1', status: 'confirmed', ...evento };
       return { id: 'evt1' };
+    },
+    obterEvento: async () => {
+      if (!estado.salvo) throw Object.assign(new Error('Not Found'), { status: 404 });
+      return estado.salvo;
+    },
+    atualizarEvento: async (id, campos) => {
+      estado.salvo = {
+        ...estado.salvo,
+        ...campos,
+        extendedProperties: {
+          private: { ...estado.salvo.extendedProperties.private, ...campos.extendedProperties?.private },
+        },
+      };
+    },
+    apagarEvento: async () => {
+      estado.salvo = null;
     },
   },
 });
@@ -29,6 +46,7 @@ mock.module(new URL('../shared/casa.js', import.meta.url).href, {
 });
 
 const { default: reservar } = await import('../api/reservar.js');
+const { default: solicitacao } = await import('../api/solicitacao.js');
 const { default: disponibilidade } = await import('../api/disponibilidade.js');
 
 function respostaFalsa() {
@@ -39,6 +57,7 @@ function respostaFalsa() {
     setHeader(k, v) { this.headers[k] = v; },
     status(c) { this.statusCode = c; return this; },
     json(b) { this.corpo = b; return this; },
+    send(b) { this.corpo = b; return this; },
   };
 }
 
@@ -59,6 +78,7 @@ const pedido = (extra = {}) => ({
     dataInicio: amanha,
     dataFim: somarDias(amanha, 3),
     hospedes: { adultos: 2, criancas: 0, bebes: 1 },
+    consentimento: true,
     totalEstimado: 1600, // 3 × 500 + limpeza 100
     ...extra,
   },
@@ -69,8 +89,14 @@ beforeEach(() => {
   estado.eventos = [];
   estado.inseridos = [];
   estado.consultas = [];
+  estado.salvo = null;
   estado.falharGoogle = false;
   emailsEnviados = [];
+  for (const nome of ['RESEND_FROM_EMAIL', 'RESEND_REPLY_TO', 'TURNSTILE_SECRET_KEY', 'VERCEL_PROJECT_PRODUCTION_URL']) {
+    delete process.env[nome];
+  }
+  process.env.RESERVA_SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
+  process.env.SITE_URL = 'https://casa.exemplo';
   process.env.RESEND_API_KEY = 'teste';
   process.env.RESEND_TO_EMAIL = 'anfitriao@exemplo.com';
   globalThis.fetch = async (url, opcoes) => {
@@ -193,4 +219,114 @@ test('disponibilidade: Google fora do ar -> 502', async () => {
   estado.falharGoogle = true;
   const res = await chamar(disponibilidade, { method: 'GET' });
   assert.equal(res.statusCode, 502);
+});
+
+test('reservar: sem aceitar a política de privacidade -> 400', async () => {
+  const res = await chamar(reservar, pedido({ consentimento: undefined }));
+  assert.equal(res.statusCode, 400);
+  assert.ok(res.corpo.campos.consentimento);
+});
+
+test('reservar: muitas tentativas do mesmo IP -> 429, sem afetar os outros', async () => {
+  const comIp = (ip) => ({ ...pedido(), headers: { 'x-real-ip': ip } });
+  for (let i = 0; i < 8; i++) assert.equal((await chamar(reservar, comIp('1.1.1.1'))).statusCode, 201);
+  assert.equal((await chamar(reservar, comIp('1.1.1.1'))).statusCode, 429);
+  assert.equal((await chamar(reservar, comIp('2.2.2.2'))).statusCode, 201);
+});
+
+test('reservar: com Turnstile ligado, exige token válido', async () => {
+  process.env.TURNSTILE_SECRET_KEY = 'secreta';
+  const emails = globalThis.fetch;
+  globalThis.fetch = async (url, opcoes) => {
+    if (!String(url).includes('turnstile')) return emails(url, opcoes);
+    return { json: async () => ({ success: JSON.parse(opcoes.body).response === 'bom' }) };
+  };
+  assert.equal((await chamar(reservar, pedido())).statusCode, 403);
+  assert.equal((await chamar(reservar, pedido({ turnstileToken: 'ruim' }))).statusCode, 403);
+  assert.equal(estado.inseridos.length, 0);
+  assert.equal((await chamar(reservar, pedido({ turnstileToken: 'bom' }))).statusCode, 201);
+
+  globalThis.fetch = async () => { throw new Error('sem rede'); };
+  assert.equal((await chamar(reservar, pedido({ turnstileToken: 'bom' }))).statusCode, 503);
+  assert.equal(estado.inseridos.length, 1);
+});
+
+test('reservar: hóspede só recebe e-mail com domínio próprio, e sem as observações', async () => {
+  const sem = await chamar(reservar, pedido());
+  assert.equal(sem.corpo.emailEnviado, false);
+  assert.equal(emailsEnviados.length, 1);
+
+  process.env.RESEND_FROM_EMAIL = 'Casa 210 <reservas@casa.exemplo>';
+  const com = await chamar(reservar, pedido({ nome: 'Maria Compre-ja', observacoes: 'propaganda' }));
+  assert.equal(com.corpo.emailEnviado, true);
+  const aoHospede = emailsEnviados.find((e) => e.to[0] === 'maria@exemplo.com');
+  assert.match(aoHospede.html, /não é uma reserva confirmada/);
+  assert.ok(!aoHospede.html.includes('propaganda') && !aoHospede.html.includes('Compre-ja'));
+});
+
+/** Cria um pedido e devolve os parâmetros do link enviado ao anfitrião. */
+async function criarPedido() {
+  await chamar(reservar, pedido());
+  const [, link] = emailsEnviados[0].html.match(/href="(https:\/\/casa\.exemplo\/api\/solicitacao[^"]+)"/);
+  return Object.fromEntries(new URL(link.replaceAll('&amp;', '&')).searchParams);
+}
+const abrir = (query) => chamar(solicitacao, { method: 'GET', query });
+const decidir = (body) => chamar(solicitacao, { method: 'POST', body });
+
+test('solicitacao: abrir o link só mostra o pedido, sem alterar nada', async () => {
+  const params = await criarPedido();
+  const antes = structuredClone(estado.salvo);
+  const res = await abrir({ ...params, acao: 'recusar' });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.corpo, /Confirmar reserva/);
+  assert.ok(!res.corpo.includes('<b>Silva'), 'nome deve ser escapado');
+  assert.deepEqual(estado.salvo, antes);
+});
+
+test('solicitacao: assinatura errada ou de outro pedido -> 403', async () => {
+  const params = await criarPedido();
+  for (const ruim of [{ ...params, t: 'x' }, { ...params, id: 'evt2' }, { id: params.id }, {}, { ...params, t: ['a'] }]) {
+    assert.equal((await abrir(ruim)).statusCode, 403);
+    assert.equal((await decidir({ ...ruim, acao: 'recusar' })).statusCode, 403);
+  }
+  assert.ok(estado.salvo);
+  delete process.env.RESERVA_SECRET;
+  assert.equal((await abrir(params)).statusCode, 403);
+});
+
+test('solicitacao: confirmar atualiza o evento e depois não deixa recusar', async () => {
+  const params = await criarPedido();
+  const res = await decidir({ ...params, acao: 'confirmar' });
+  assert.match(res.corpo, /Reserva confirmada/);
+  assert.match(res.corpo, /wa\.me\/5582999991234/);
+  assert.match(estado.salvo.summary, /^✅ Reserva: /);
+  assert.equal(estado.salvo.extendedProperties.private.situacao, 'confirmada');
+
+  assert.match((await decidir({ ...params, acao: 'recusar' })).corpo, /já resolvido/);
+  assert.ok(estado.salvo);
+});
+
+test('solicitacao: evento renomeado à mão pelo anfitrião não pode ser apagado pelo link', async () => {
+  const params = await criarPedido();
+  estado.salvo.summary = 'Maria - confirmada';
+  assert.match((await decidir({ ...params, acao: 'recusar' })).corpo, /já resolvido/);
+  assert.ok(estado.salvo);
+});
+
+test('solicitacao: recusar apaga o evento; corpo como string também funciona', async () => {
+  const params = await criarPedido();
+  const res = await decidir(new URLSearchParams({ ...params, acao: 'recusar' }).toString());
+  assert.match(res.corpo, /Pedido recusado/);
+  assert.equal(estado.salvo, null);
+  assert.equal((await abrir(params)).statusCode, 404);
+});
+
+test('solicitacao: avisa o hóspede por e-mail quando há domínio, e a falha não desfaz a decisão', async () => {
+  const params = await criarPedido();
+  process.env.RESEND_FROM_EMAIL = 'Casa 210 <reservas@casa.exemplo>';
+  globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => 'erro' });
+  const res = await decidir({ ...params, acao: 'confirmar' });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.corpo, /ainda não foi avisado/);
+  assert.match(estado.salvo.summary, /^✅/);
 });

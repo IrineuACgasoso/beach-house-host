@@ -12,8 +12,8 @@ export function escaparHtml(valor = '') {
     .replace(/'/g, '&#39;');
 }
 
-const VERDE = '#2C4C3B';
-const AREIA = '#C69C6D';
+export const VERDE = '#2C4C3B';
+export const AREIA = '#C69C6D';
 const AREIA_ESCURA = '#9A7346';
 
 function linhaValor(rotulo, valor, destaque = false) {
@@ -27,7 +27,7 @@ function linhaValor(rotulo, valor, destaque = false) {
     </tr>`;
 }
 
-function tabelaValores(orcamento) {
+export function tabelaValores(orcamento) {
   if (!orcamento) return '';
   const linhas = orcamento.linhas.map((l) =>
     linhaValor(
@@ -47,7 +47,7 @@ function tabelaValores(orcamento) {
         </table>`;
 }
 
-export function gerarTemplateEmailReserva({ nome, dataInicio, dataFim, hospedes, orcamento, telefone, email, observacoes, linkWhatsAppDoCliente }) {
+export function gerarTemplateEmailReserva({ nome, dataInicio, dataFim, hospedes, orcamento, telefone, email, observacoes, linkWhatsAppDoCliente, linkDecisao }) {
   const noites = contarNoites(dataInicio, dataFim);
   const n = escaparHtml(nome);
   const obs = observacoes ? escaparHtml(observacoes).replace(/\n/g, '<br>') : 'Nenhuma observação enviada.';
@@ -82,12 +82,13 @@ ${tabelaValores(orcamento)}
           <a href="${escaparHtml(linkWhatsAppDoCliente)}" target="_blank" style="background-color: ${VERDE}; color: #ffffff; text-decoration: none; padding: 14px 28px; font-weight: bold; border-radius: 999px; display: inline-block;">
             💬 Chamar hóspede no WhatsApp
           </a>
+          ${linkDecisao ? `<p style="margin: 20px 0 0;"><a href="${escaparHtml(linkDecisao)}" target="_blank" style="color: ${VERDE}; font-weight: bold;">Confirmar ou recusar o pedido</a></p>` : ''}
         </div>
       </div>
 
       <div style="text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding: 16px 24px;">
-        No Google Agenda o pedido aparece como "⏳ Solicitação". Ao confirmar, renomeie o evento;
-        se recusar, apague-o para liberar as datas.
+        No Google Agenda o pedido aparece como "⏳ Solicitação".
+        ${linkDecisao ? 'Não encaminhe este e-mail: o link acima permite decidir sobre o pedido.' : 'Ao confirmar, renomeie o evento; se recusar, apague-o para liberar as datas.'}
       </div>
     </div>
   `;

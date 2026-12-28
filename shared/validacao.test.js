@@ -14,6 +14,7 @@ const valido = {
   dataInicio: '2026-12-20',
   dataFim: '2026-12-27',
   hospedes: { adultos: 2, criancas: 1, bebes: 0 },
+  consentimento: true,
 };
 
 test('aceita um pedido válido e normaliza os campos', () => {

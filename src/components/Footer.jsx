@@ -1,5 +1,6 @@
 import { MapPin, MessageCircle, CalendarDays } from 'lucide-react';
 import { LINKS_RODAPE } from '../utils/navegacao';
+import { URL_POLITICA } from '../../shared/privacidade.js';
 import { linkWhatsApp } from '../services/contato';
 
 export default function Footer() {
@@ -70,8 +71,9 @@ export default function Footer() {
             </div>
           </div>
 
-          <div className="border-t border-white/10 pt-6 text-xs text-white/40">
+          <div className="flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-white/10 pt-6 text-xs text-white/60">
             &copy; {new Date().getFullYear()} Casa 210 Beach House. Todos os direitos reservados.
+            <a href={URL_POLITICA} className="underline underline-offset-4 hover:text-white">Política de privacidade</a>
           </div>
         </div>
       </div>

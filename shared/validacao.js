@@ -3,6 +3,7 @@
 // apenas para dar feedback mais rápido.
 
 import { isoValida, contarNoites, somarDias, JANELA_RESERVA_DIAS, MAX_NOITES } from './datas.js';
+import { numeroComPais } from './telefone.js';
 import { CASA } from './casa.js';
 import { minimoNoitesPara, validarHospedes } from './precos.js';
 
@@ -10,11 +11,8 @@ const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const texto = (valor) => (typeof valor === 'string' ? valor.trim() : '');
 
-/**
- * Valida e normaliza o corpo de um pedido de reserva.
- * @returns {{ ok: boolean, erros: Record<string,string>, dados: object }}
- */
-export function validarPedidoReserva(corpo, { hoje, casa = CASA }) {
+/** Valida e normaliza só os dados de contato (o formulário usa enquanto a pessoa preenche). */
+export function validarContato(corpo) {
   const erros = {};
 
   const nome = texto(corpo?.nome).replace(/\s+/g, ' ');
@@ -22,19 +20,31 @@ export function validarPedidoReserva(corpo, { hoje, casa = CASA }) {
   const telefone = texto(corpo?.telefone);
   const telefoneDigitos = telefone.replace(/\D/g, '');
   const observacoes = texto(corpo?.observacoes);
-  const dataInicio = texto(corpo?.dataInicio);
-  const dataFim = texto(corpo?.dataFim);
 
   if (nome.length < 2) erros.nome = 'Informe seu nome.';
   else if (nome.length > 100) erros.nome = 'Nome muito longo.';
 
   if (!REGEX_EMAIL.test(email) || email.length > 254) erros.email = 'Informe um e-mail válido.';
 
-  if (telefoneDigitos.length < 10 || telefoneDigitos.length > 13) {
-    erros.telefone = 'Informe um WhatsApp com DDD.';
+  if (telefone.length > 30 || !numeroComPais(telefone)) {
+    erros.telefone = 'Informe um WhatsApp com DDD (de outro país, comece com +).';
   }
 
   if (observacoes.length > 1000) erros.observacoes = 'Use no máximo 1000 caracteres.';
+
+  if (corpo?.consentimento !== true) erros.consentimento = 'É preciso aceitar a política de privacidade.';
+
+  return { erros, dados: { nome, email, telefone, telefoneDigitos, observacoes } };
+}
+
+/**
+ * Valida e normaliza o corpo de um pedido de reserva.
+ * @returns {{ ok: boolean, erros: Record<string,string>, dados: object }}
+ */
+export function validarPedidoReserva(corpo, { hoje, casa = CASA }) {
+  const { erros, dados: contato } = validarContato(corpo);
+  const dataInicio = texto(corpo?.dataInicio);
+  const dataFim = texto(corpo?.dataFim);
 
   if (!isoValida(dataInicio) || !isoValida(dataFim)) {
     erros.datas = 'Datas inválidas.';
@@ -59,6 +69,6 @@ export function validarPedidoReserva(corpo, { hoje, casa = CASA }) {
   return {
     ok: Object.keys(erros).length === 0,
     erros,
-    dados: { nome, email, telefone, telefoneDigitos, observacoes, dataInicio, dataFim, hospedes },
+    dados: { ...contato, dataInicio, dataFim, hospedes },
   };
 }

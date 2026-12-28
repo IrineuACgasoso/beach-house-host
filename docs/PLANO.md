@@ -77,13 +77,15 @@ O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `s
 - [ ] Seção do anfitrião: componente pronto, **oculto** até preencher `ANFITRIAO`.
 - [ ] Avaliações reais: componente pronto, **oculto** até preencher `AVALIACOES` — **nunca inventadas**.
 
-### ⬜ Etapa 4 — Formulário e pós-reserva
-- [ ] Máscara e validação de telefone/e-mail em tempo real; componente de toast.
-- [ ] Consentimento LGPD + link de política de privacidade.
-- [ ] Proteção anti-bot forte (Cloudflare Turnstile) + rate limit.
-- [ ] E-mail de confirmação para o hóspede (requer domínio verificado no Resend 🙋).
-- [ ] Tela de sucesso com resumo, próximos passos e "Adicionar à minha agenda" (.ics).
-- [ ] Link "confirmar / recusar" no e-mail do anfitrião que atualiza o evento.
+### ✅ Etapa 4 — Formulário e pós-reserva
+- [x] Máscara e validação de telefone/e-mail ao preencher (aceita números do exterior com `+`); toast.
+- [x] Consentimento LGPD (exigido também no servidor) + `public/privacidade.html` (🙋 revisar o texto).
+- [x] Anti-robô: Cloudflare Turnstile (liga com as chaves 🙋) + limite de 8 envios por IP a cada 10 min.
+- [x] E-mails ao hóspede: pedido recebido, confirmado e recusado (ligam com um domínio no Resend 🙋).
+- [x] Tela de sucesso com resumo, próximos passos e "Adicionar à minha agenda" (.ics).
+- [x] Link no e-mail do anfitrião para confirmar/recusar, que atualiza ou apaga o evento (liga com `RESERVA_SECRET` 🙋).
+
+**Ação sua:** ver "Checklist de deploy da Etapa 4" no fim do arquivo.
 
 ### ⬜ Etapa 5 — Performance e SEO
 - [ ] Imagens em WebP/AVIF com tamanhos responsivos (`srcset`), lazy-load e placeholder borrado.
@@ -123,3 +125,13 @@ O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `s
 2. `VITE_GOOGLE_API_KEY` deixa de ser usada — pode remover da Vercel e **revogar a chave** no Google Cloud.
 3. No Google Agenda, em *Configurações da agenda → Permissões de acesso*, **desmarque "Disponibilizar publicamente"**. A service account continua com acesso (ela já precisa dele para criar eventos).
 4. Novos pedidos chegam como **"⏳ Solicitação: Nome"** em amarelo. Ao confirmar, renomeie/mude a cor; ao recusar, apague o evento para liberar as datas.
+
+---
+
+## Checklist de deploy da Etapa 4
+Sem estas variáveis o site funciona como antes; cada uma liga um recurso (detalhes em `.env.example`).
+1. **`RESERVA_SECRET`**: liga o link confirmar/recusar. Quem tiver o link pode decidir sobre o pedido, então não encaminhe o e-mail. Trocar o segredo invalida os links antigos.
+2. **`VITE_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`**: crie um widget em Cloudflare → Turnstile com o domínio do site. Defina as duas juntas e faça um novo deploy: só com a secreta, todo pedido é recusado.
+3. **`RESEND_FROM_EMAIL`** (e `RESEND_REPLY_TO`): depois de verificar um domínio no Resend.
+4. **Limite por IP de verdade:** o do código conta por instância da função. Na Vercel, em *Firewall*, crie uma regra de *rate limit* para `/api/reservar`.
+5. Leia `public/privacidade.html` e confirme o texto (quem é o responsável pelos dados e por quanto tempo ficam guardados).

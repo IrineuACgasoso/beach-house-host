@@ -1,8 +1,9 @@
 // Confere que o conteúdo editável da página continua completo depois de uma edição.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { ANFITRIAO, AVALIACOES, COMODIDADES, PERGUNTAS, QUARTOS } from '../src/data/conteudo.js';
+import { VERSAO_POLITICA } from '../shared/privacidade.js';
 
 test('quartos: cada um tem camas e uma foto que existe', () => {
   const pasta = new URL('../src/assets/galeria/', import.meta.url);
@@ -27,4 +28,9 @@ test('avaliações e anfitrião, quando preenchidos, têm os campos obrigatório
     assert.ok(nota >= 1 && nota <= 5);
   }
   if (ANFITRIAO) assert.ok(ANFITRIAO.nome);
+});
+
+test('a versão da política gravada no pedido é a mesma da página publicada', () => {
+  const html = readFileSync(new URL('../public/privacidade.html', import.meta.url), 'utf8');
+  assert.ok(html.includes(`datetime="${VERSAO_POLITICA}"`));
 });
