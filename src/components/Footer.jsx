@@ -1,5 +1,5 @@
 import { MapPin, MessageCircle, CalendarDays } from 'lucide-react';
-import { LINKS_NAVEGACAO } from '../utils/navegacao';
+import { LINKS_RODAPE } from '../utils/navegacao';
 import { linkWhatsApp } from '../services/contato';
 
 export default function Footer() {
@@ -51,7 +51,7 @@ export default function Footer() {
             <nav>
               <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/40">Navegação</p>
               <ul className="grid grid-cols-2 gap-2 text-sm">
-                {LINKS_NAVEGACAO.map((link) => (
+                {LINKS_RODAPE.map((link) => (
                   <li key={link.href}>
                     <a href={link.href} className="text-white/75 transition-colors hover:text-areia-casa">
                       {link.rotulo}

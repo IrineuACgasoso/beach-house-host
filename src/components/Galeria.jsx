@@ -1,32 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, Images } from 'lucide-react';
 import CabecalhoSecao from './ui/CabecalhoSecao';
+import { FOTOS_POR_ID } from '../data/fotos';
 
-import quarto1Pic from '../assets/galeria/quarto1.png';
-import quarto2Pic from '../assets/galeria/quarto2.png';
-import quarto3Pic from '../assets/galeria/quarto3.png';
-import suitePic from '../assets/galeria/suite.png';
-import kitnetPic from '../assets/galeria/kitnet.jpg';
-import churrasqueiraPic from '../assets/galeria/churrasqueira.png';
-import poolPic from '../assets/galeria/pool.jpg';
-import quintal1Pic from '../assets/galeria/quintal1.jpg';
-import quintal2Pic from '../assets/galeria/quintal2.jpg';
-import upperviewPic from '../assets/galeria/upperview.png';
-import varandaPic from '../assets/galeria/varanda.png';
 
 // A primeira foto é a de destaque no mosaico.
 const FOTOS = [
-  { src: poolPic, legenda: 'Piscina privativa' },
-  { src: varandaPic, legenda: 'Varanda' },
-  { src: churrasqueiraPic, legenda: 'Espaço gourmet' },
-  { src: suitePic, legenda: 'Suíte' },
-  { src: upperviewPic, legenda: 'Vista aérea' },
-  { src: quarto1Pic, legenda: 'Quarto 1' },
-  { src: quarto2Pic, legenda: 'Quarto 2' },
-  { src: quarto3Pic, legenda: 'Quarto 3' },
-  { src: kitnetPic, legenda: 'Kitnet' },
-  { src: quintal1Pic, legenda: 'Quintal' },
-  { src: quintal2Pic, legenda: 'Quintal' },
+  { src: FOTOS_POR_ID.pool, legenda: 'Piscina privativa' },
+  { src: FOTOS_POR_ID.varanda, legenda: 'Varanda' },
+  { src: FOTOS_POR_ID.churrasqueira, legenda: 'Espaço gourmet' },
+  { src: FOTOS_POR_ID.suite, legenda: 'Suíte' },
+  { src: FOTOS_POR_ID.upperview, legenda: 'Vista aérea' },
+  { src: FOTOS_POR_ID.quarto1, legenda: 'Quarto 1' },
+  { src: FOTOS_POR_ID.quarto2, legenda: 'Quarto 2' },
+  { src: FOTOS_POR_ID.quarto3, legenda: 'Quarto 3' },
+  { src: FOTOS_POR_ID.kitnet, legenda: 'Kitnet' },
+  { src: FOTOS_POR_ID.quintal1, legenda: 'Quintal' },
+  { src: FOTOS_POR_ID.quintal2, legenda: 'Quintal' },
 ];
 
 // Quantas fotos aparecem no mosaico do desktop (o restante fica no lightbox).

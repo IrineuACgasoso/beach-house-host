@@ -2,6 +2,12 @@ import Navbar from './components/Navbar';
 import Header from './components/Header';
 import Galeria from './components/Galeria';
 import InfoCasa from './components/InfoCasa';
+import Quartos from './components/Quartos';
+import BomSaber from './components/BomSaber';
+import Localizacao from './components/Localizacao';
+import Avaliacoes from './components/Avaliacoes';
+import Anfitriao from './components/Anfitriao';
+import PerguntasFrequentes from './components/PerguntasFrequentes';
 import RegrasCasa from './components/RegrasCasa';
 import Guia from './components/Guia/Guia';
 import Calendario from './components/Calendario/index';
@@ -33,17 +39,21 @@ function App() {
 
           <aside
             id="reservar"
-            className="lg:sticky lg:top-24 lg:col-span-5 lg:col-start-8 lg:row-span-3 lg:row-start-1"
+            className="lg:sticky lg:top-24 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1"
           >
             <Calendario />
           </aside>
 
-          <div className="lg:col-span-7 lg:col-start-1">
-            <RegrasCasa />
-          </div>
-
-          <div className="lg:col-span-7 lg:col-start-1">
+          {/* min-w-0: impede o carrossel de quartos de alargar a página no celular */}
+          <div className="flex min-w-0 flex-col gap-20 sm:gap-28 lg:col-span-7 lg:col-start-1">
+            <Quartos />
+            <Avaliacoes />
+            <Localizacao />
             <Guia />
+            <BomSaber />
+            <RegrasCasa />
+            <Anfitriao />
+            <PerguntasFrequentes />
           </div>
         </main>
 

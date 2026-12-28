@@ -5,3 +5,12 @@ export const LINKS_NAVEGACAO = [
   { href: '#convivencia', rotulo: 'Convivência' },
   { href: '#guia', rotulo: 'Guia Local' },
 ];
+
+// O rodapé tem espaço para mais atalhos do que a barra de navegação.
+export const LINKS_RODAPE = [
+  ...LINKS_NAVEGACAO,
+  { href: '#quartos', rotulo: 'Quartos' },
+  { href: '#localizacao', rotulo: 'Localização' },
+  { href: '#bom-saber', rotulo: 'Bom saber' },
+  { href: '#duvidas', rotulo: 'Dúvidas' },
+];

@@ -67,14 +67,15 @@ O núcleo do produto é o pedido de reserva; tudo o que vem depois depende dele 
 
 **🙋 Ação sua:** os valores em `shared/casa.js` marcados com 🙋 são EXEMPLOS — confirme antes do deploy.
 
-### ⬜ Etapa 3 — Conteúdo que vende 🙋
-- [ ] "Onde você vai dormir": cartões por quarto com foto e camas.
-- [ ] Comodidades agrupadas (cozinha, lazer, conforto, segurança) + modal "Mostrar todas".
-- [ ] Bloco "Bom saber": check-in/out, regras, política de cancelamento, sinal.
-- [ ] Mapa (embed leve, carregado só ao entrar na tela) + distâncias (praia, mercado, Galés).
-- [ ] Seção do anfitrião (foto, tempo de resposta, idiomas).
-- [ ] Avaliações reais (importadas do Airbnb/Google ou coletadas por e-mail) — **nunca inventadas**.
-- [ ] FAQ (pet, berço, roupa de cama, estacionamento, Wi-Fi…).
+### 🔄 Etapa 3 — Conteúdo que vende 🙋
+O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `src/data/conteudo.js`.
+- [x] "Onde você vai dormir": cartões por quarto com foto e camas (descritas pelas fotos 🙋 confirmar tamanhos e se a kitnet é a 2ª suíte).
+- [x] Comodidades agrupadas + modal "Mostrar todas" (🙋 completar cozinha, roupa de cama, vagas…).
+- [x] Bloco "Bom saber": check-in/out, estadia, pagamento e cancelamento (🙋 sinal e política; até lá, texto neutro).
+- [x] Mapa aproximado, carregado só ao chegar na tela, + distâncias já conhecidas (🙋 mercado, Galés, aeroportos).
+- [x] FAQ (🙋 berço, roupa de cama, estacionamento).
+- [ ] Seção do anfitrião: componente pronto, **oculto** até preencher `ANFITRIAO`.
+- [ ] Avaliações reais: componente pronto, **oculto** até preencher `AVALIACOES` — **nunca inventadas**.
 
 ### ⬜ Etapa 4 — Formulário e pós-reserva
 - [ ] Máscara e validação de telefone/e-mail em tempo real; componente de toast.
