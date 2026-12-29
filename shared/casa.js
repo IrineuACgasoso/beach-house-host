@@ -32,8 +32,8 @@ export const CASA = {
 
   // Sinal via Pix, pedido pelo anfitrião depois de aceitar o pedido (só com o Mercado Pago configurado).
   sinal: {
-    percentual: 50, // 🙋 sugestão sobre o total; o anfitrião pode mudar o valor em cada pedido
-    horas: 24, // 🙋 prazo para pagar (de 1 a 720)
+    percentual: 50, // sugestão sobre o total; o anfitrião pode mudar o valor em cada pedido
+    horas: 24, // prazo para pagar (de 1 a 720)
   },
 
   // Temporadas com preço e mínimo de noites próprios.

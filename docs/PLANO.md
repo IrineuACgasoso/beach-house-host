@@ -71,7 +71,7 @@ O núcleo do produto é o pedido de reserva; tudo o que vem depois depende dele 
 O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `src/data/conteudo.js`.
 - [x] "Onde você vai dormir": cartões por quarto com foto e camas (descritas pelas fotos 🙋 confirmar tamanhos e se a kitnet é a 2ª suíte).
 - [x] Comodidades agrupadas + modal "Mostrar todas" (🙋 completar cozinha, roupa de cama, vagas…).
-- [x] Bloco "Bom saber": check-in/out, estadia, pagamento e cancelamento (🙋 sinal e política; até lá, texto neutro).
+- [x] Bloco "Bom saber": check-in/out, estadia, pagamento e cancelamento (sinal e política definidos).
 - [x] Mapa aproximado, carregado só ao chegar na tela, + distâncias já conhecidas (🙋 mercado, Galés, aeroportos).
 - [x] FAQ (🙋 berço, roupa de cama, estacionamento).
 - [ ] Seção do anfitrião: componente pronto, **oculto** até preencher `ANFITRIAO`.
@@ -111,7 +111,9 @@ O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `s
 - [x] Preços editáveis sem deploy por planilha do Google (opcional). Se o preço mudar com o formulário aberto, o total é atualizado na tela e o hóspede confirma de novo.
 - [ ] 🙋 Peça para alguém que fale bem inglês e espanhol ler as traduções, principalmente a política de privacidade.
 - [x] Sinal via Pix (Mercado Pago) com confirmação automática. Nada é cobrado no pedido: o anfitrião aceita, define o valor e só então o Pix é gerado (liga com as chaves 🙋).
-- [ ] 🙋 Confirmar percentual e prazo do sinal em `shared/casa.js` (hoje: 50% e 24 horas, valores de EXEMPLO) e fazer um pagamento de teste antes de usar.
+- [x] Sinal (50% em 24 horas) e cancelamento (devolução integral até 7 dias antes do check-in) definidos e mostrados em "Bom saber".
+- [ ] 🙋 Fazer um pagamento de teste do Pix antes de usar.
+- [ ] 🙋 Definir diárias, temporadas e taxas: os valores no ar ainda são de TESTE.
 
 ---
 

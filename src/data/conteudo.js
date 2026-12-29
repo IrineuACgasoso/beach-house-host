@@ -102,10 +102,17 @@ export const COMODIDADES = [
 ];
 
 export const POLITICAS = {
-  // 🙋 ex.: { pt: '50% na confirmação e o restante no check-in', en: '…', es: '…' }
-  sinal: null,
-  // 🙋 ex.: { pt: 'Reembolso integral até 30 dias antes do check-in', en: '…', es: '…' }
-  cancelamento: null,
+  // Percentual e prazo vêm de shared/casa.js, os mesmos usados no Pix.
+  sinal: {
+    pt: `Sinal de ${CASA.sinal.percentual}% para confirmar, pago em até ${CASA.sinal.horas} horas depois que aceitamos o pedido`,
+    en: `${CASA.sinal.percentual}% deposit to confirm, paid within ${CASA.sinal.horas} hours after we accept your request`,
+    es: `Seña del ${CASA.sinal.percentual}% para confirmar, pagada dentro de las ${CASA.sinal.horas} horas después de que aceptemos la solicitud`,
+  },
+  cancelamento: {
+    pt: 'Devolvemos o sinal inteiro em cancelamentos até 7 dias antes do check-in. Depois disso, ele não é devolvido.',
+    en: 'Full deposit refund if you cancel at least 7 days before check-in. After that, the deposit is non-refundable.',
+    es: 'Devolvemos la seña completa si cancelas hasta 7 días antes del check-in. Después de ese plazo, no se devuelve.',
+  },
 };
 
 // Ponto propositalmente APROXIMADO (arredondado): mostra a região, não a casa.
@@ -141,9 +148,9 @@ export const PERGUNTAS = [
   {
     pergunta: { pt: 'Como funciona a reserva?', en: 'How does booking work?', es: '¿Cómo funciona la reserva?' },
     resposta: {
-      pt: 'Escolha as datas e o número de hóspedes no calendário e envie a solicitação. Nada é cobrado pelo site: entramos em contato para combinar os detalhes e confirmar a reserva.',
-      en: 'Choose your dates and number of guests in the calendar and send the request. Nothing is charged on the website: we contact you to arrange the details and confirm the booking.',
-      es: 'Elige las fechas y el número de huéspedes en el calendario y envía la solicitud. No se cobra nada en el sitio: te contactamos para acordar los detalles y confirmar la reserva.',
+      pt: 'Escolha as datas e o número de hóspedes no calendário e envie a solicitação. Nada é cobrado ao enviar o pedido: entramos em contato para combinar os detalhes e confirmar a reserva.',
+      en: 'Choose your dates and number of guests in the calendar and send the request. Nothing is charged when you send it: we contact you to arrange the details and confirm the booking.',
+      es: 'Elige las fechas y el número de huéspedes en el calendario y envía la solicitud. No se cobra nada al enviarla: te contactamos para acordar los detalles y confirmar la reserva.',
     },
   },
   {
