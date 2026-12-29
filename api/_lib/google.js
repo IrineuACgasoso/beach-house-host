@@ -67,7 +67,7 @@ export async function obterEvento(eventId) {
   const { data } = await clienteAgenda().events.get({
     calendarId: idDaAgenda(),
     eventId,
-    fields: 'id,status,summary,start,end,extendedProperties',
+    fields: 'id,status,summary,description,start,end,extendedProperties',
   });
   return data;
 }

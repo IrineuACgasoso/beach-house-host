@@ -1,4 +1,4 @@
-// api/_lib/links.js — links assinados "confirmar / recusar" do e-mail do anfitrião.
+// api/_lib/links.js — links assinados: "confirmar / recusar" (anfitrião) e pagamento do sinal (hóspede).
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const segredo = () => {
@@ -13,22 +13,28 @@ function urlDoSite() {
   return dominio ? `https://${dominio}` : null;
 }
 
-export function assinar(id) {
+/** A finalidade entra na assinatura: o link de pagamento do hóspede não serve para decidir sobre o pedido. */
+export function assinar(id, finalidade = 'solicitacao') {
   const chave = segredo();
-  return chave ? createHmac('sha256', chave).update(`solicitacao:${id}`).digest('hex') : null;
+  return chave ? createHmac('sha256', chave).update(`${finalidade}:${id}`).digest('hex') : null;
 }
 
-export function assinaturaValida(id, assinatura) {
-  const esperada = assinar(id);
+export function assinaturaValida(id, assinatura, finalidade) {
+  const esperada = assinar(id, finalidade);
   if (!esperada || typeof id !== 'string' || typeof assinatura !== 'string') return false;
   const [a, b] = [Buffer.from(esperada), Buffer.from(assinatura)];
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Link da página de decisão, ou null se RESERVA_SECRET / o endereço do site não estiverem configurados. */
-export function linkDecisao(id) {
+/** Link assinado, ou null se RESERVA_SECRET / o endereço do site não estiverem configurados. */
+function link(id, finalidade) {
   const site = urlDoSite();
-  const assinatura = id ? assinar(id) : null;
+  const assinatura = id ? assinar(id, finalidade) : null;
   if (!site || !assinatura) return null;
-  return `${site}/api/solicitacao?${new URLSearchParams({ id, t: assinatura })}`;
+  return `${site}/api/${finalidade}?${new URLSearchParams({ id, t: assinatura })}`;
 }
+
+/** Página do anfitrião para decidir sobre o pedido. */
+export const linkDecisao = (id) => link(id, 'solicitacao');
+/** Página do hóspede para pagar o sinal. */
+export const linkSinal = (id) => link(id, 'sinal');

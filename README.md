@@ -26,6 +26,7 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 * **Design Responsivo:** Interface moderna e amigável para dispositivos móveis, garantindo a melhor experiência (UX) para o usuário final.
 * **Três idiomas:** português, inglês (`/en/`) e espanhol (`/es/`), inclusive nos e-mails ao hóspede.
 * **Preços sem deploy:** diárias e temporadas podem vir de uma planilha do Google.
+* **Sinal via Pix (opcional):** o anfitrião aceita o pedido e gera um Pix do Mercado Pago; quando ele é pago, a reserva é confirmada sozinha.
 * **Guia Local:** Seção dedicada com dicas de turismo, regras da casa e galeria de fotos.
 
 ---
@@ -41,6 +42,7 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 **Back-end & Infraestrutura:**
 * Node.js (Vercel Serverless Functions para a API)
 * Google Calendar API (Gerenciamento do banco de dados de reservas)
+* Mercado Pago Orders API (sinal via Pix, opcional)
 * Resend API (Serviço de disparo de e-mails HTTP)
 * Vercel (Hospedagem, deploy e Analytics)
 * GitHub Actions (lint, testes e build em cada pull request e na `main`)
@@ -50,7 +52,7 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 ## 🧭 Arquitetura
 
 ```
-api/          Funções da Vercel: disponibilidade, pedido de reserva e confirmar/recusar
+api/          Funções da Vercel: disponibilidade, pedido de reserva, confirmar/recusar e sinal via Pix
 shared/       Regras usadas pelo site E pela API: preços, datas, validação (com testes)
 src/
   i18n/       Textos fixos em português, inglês e espanhol, e a troca de idioma
@@ -64,12 +66,13 @@ vite/seo.js   Schema.org, sitemap, robots e pré-carregamento, gerados no build
 
 **Caminho de um pedido:** o site lê as datas ocupadas em `/api/disponibilidade` e envia o pedido a `/api/reservar`.
 O servidor valida tudo de novo, recalcula o valor, confere conflitos e cria um evento **pendente** no Google Agenda.
-Depois avisa o anfitrião por e-mail, com um link assinado para confirmar ou recusar.
+Depois avisa o anfitrião por e-mail, com um link assinado para confirmar, recusar ou pedir o sinal via Pix.
+Com o sinal pago, o Mercado Pago avisa `/api/webhook-mercadopago` e o evento passa a confirmado.
 
 | Quero mudar… | Arquivo |
 |---|---|
 | Preços, temporadas, mínimo de noites | planilha do Google, se configurada, ou `shared/casa.js` |
-| Horários, capacidade | `shared/casa.js` |
+| Horários, capacidade, percentual e prazo do sinal | `shared/casa.js` |
 | Quartos, comodidades, perguntas, avaliações | `src/data/conteudo.js` |
 | Títulos, botões e mensagens do site | `src/i18n/pt.js`, `en.js` e `es.js` |
 | Mensagens de erro e textos comuns ao servidor | `shared/textos.js` |

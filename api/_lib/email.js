@@ -7,12 +7,14 @@ const REMETENTE_TESTE = 'Casa 210 <onboarding@resend.dev>';
  */
 export const podeEscreverAoHospede = () => Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
 
-export async function enviarEmail({ para, assunto, html, responderPara }) {
+/** Com `chave`, o Resend não envia de novo a mesma mensagem por 24 horas. */
+export async function enviarEmail({ para, assunto, html, responderPara, chave }) {
   const resposta = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       'Content-Type': 'application/json',
+      ...(chave ? { 'Idempotency-Key': chave } : {}),
     },
     body: JSON.stringify({
       from: process.env.RESEND_FROM_EMAIL || REMETENTE_TESTE,

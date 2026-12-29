@@ -2,6 +2,7 @@
 // (Ficam fora de /api porque todo .js lá dentro vira um endpoint na Vercel.)
 import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { hojeIso, somarDias } from '../shared/datas.js';
 import { CASA_SIMPLES } from './fixtures/casaTeste.js';
 
@@ -51,6 +52,8 @@ mock.module(new URL('../shared/casa.js', import.meta.url).href, {
 
 const { default: reservar } = await import('../api/reservar.js');
 const { default: solicitacao } = await import('../api/solicitacao.js');
+const { default: paginaSinal } = await import('../api/sinal.js');
+const { default: webhook } = await import('../api/webhook-mercadopago.js');
 const { casaAtual } = await import('../api/_lib/casa.js');
 const { default: disponibilidade } = await import('../api/disponibilidade.js');
 
@@ -98,7 +101,8 @@ beforeEach(() => {
   estado.falharGoogle = false;
   estado.planilha = null;
   emailsEnviados = [];
-  for (const nome of ['GOOGLE_SHEETS_ID', 'RESEND_FROM_EMAIL', 'RESEND_REPLY_TO', 'TURNSTILE_SECRET_KEY', 'VERCEL_PROJECT_PRODUCTION_URL']) {
+  for (const nome of ['GOOGLE_SHEETS_ID', 'RESEND_FROM_EMAIL', 'RESEND_REPLY_TO', 'TURNSTILE_SECRET_KEY', 'VERCEL_PROJECT_PRODUCTION_URL',
+    'MERCADO_PAGO_ACCESS_TOKEN', 'MERCADO_PAGO_WEBHOOK_SECRET']) {
     delete process.env[nome];
   }
   process.env.RESERVA_SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -391,4 +395,238 @@ test('planilha com erro: nada de preço do código; sem leitura boa, responde 50
   assert.equal((await casaAtual(0)).precos.diaria, 700);
   estado.planilha = [[['Diária', 'oitocentos']], []];
   assert.equal((await casaAtual(120_000)).precos.diaria, 700, 'mantém a última leitura boa');
+});
+
+/** Liga o Mercado Pago com uma API simulada. Devolve as cobranças criadas e as chaves dos e-mails. */
+function ligarPix() {
+  process.env.MERCADO_PAGO_ACCESS_TOKEN = 'token';
+  process.env.MERCADO_PAGO_WEBHOOK_SECRET = 'segredo-mp';
+  process.env.RESEND_FROM_EMAIL = 'Casa 210 <reservas@casa.exemplo>';
+  const mp = { orders: new Map(), criadas: [], chavesEmail: [], falharCancelar: false };
+  const resposta = (status, corpo) => ({ ok: status < 400, status, json: async () => corpo, text: async () => JSON.stringify(corpo) });
+  globalThis.fetch = async (url, opcoes = {}) => {
+    const { pathname, hostname } = new URL(url);
+    if (hostname !== 'api.mercadopago.com') {
+      emailsEnviados.push(JSON.parse(opcoes.body));
+      mp.chavesEmail.push(opcoes.headers['Idempotency-Key']);
+      return resposta(200, {});
+    }
+    const [, , , id, cancelar] = pathname.split('/');
+    if (!id) {
+      const corpo = JSON.parse(opcoes.body);
+      const order = {
+        ...corpo, id: `ORD${mp.orders.size + 1}`, status: 'action_required', status_detail: 'waiting_transfer',
+        transactions: { payments: [{ payment_method: { id: 'pix', qr_code: '000201<pix>', qr_code_base64: 'aGk=' } }] },
+      };
+      mp.criadas.push({ corpo, chave: opcoes.headers['X-Idempotency-Key'] });
+      mp.orders.set(order.id, order);
+      return resposta(201, order);
+    }
+    const order = mp.orders.get(id);
+    if (!order) return resposta(404, { erro: 'not found' });
+    if (cancelar) {
+      if (mp.falharCancelar || order.status !== 'action_required') return resposta(409, {});
+      order.status = 'canceled';
+    }
+    return resposta(200, order);
+  };
+  mp.pagar = (id = 'ORD1') => Object.assign(mp.orders.get(id), { status: 'processed', status_detail: 'accredited' });
+  return mp;
+}
+
+function avisoMp(id, { segredo = 'segredo-mp', type = 'order', assinarComo = id } = {}) {
+  const v1 = createHmac('sha256', segredo).update(`id:${assinarComo};request-id:req-1;ts:1704908010;`).digest('hex');
+  return chamar(webhook, {
+    method: 'POST',
+    query: { 'data.id': id, type },
+    headers: { 'x-signature': `ts=1704908010,v1=${v1}`, 'x-request-id': 'req-1' },
+    body: {},
+  });
+}
+
+const paramsDoLink = (html) =>
+  Object.fromEntries(new URL(html.match(/href="(https:\/\/casa\.exemplo\/api\/sinal[^"]+)"/)[1].replaceAll('&amp;', '&')).searchParams);
+
+async function pedirSinal(mp, valor = '800') {
+  const anfitriao = await criarPedido();
+  const res = await decidir({ ...anfitriao, acao: 'sinal', valor });
+  return { anfitriao, res, hospede: res.statusCode === 200 ? paramsDoLink(res.corpo) : null };
+}
+const verSinal = (query) => chamar(paginaSinal, { method: 'GET', query });
+
+test('sinal: sem as chaves do Mercado Pago a opção não aparece nem funciona', async () => {
+  const params = await criarPedido();
+  assert.ok(!(await abrir(params)).corpo.includes('Pix'));
+  assert.equal((await decidir({ ...params, acao: 'sinal', valor: '800' })).statusCode, 400);
+  assert.match(estado.salvo.summary, /^⏳/);
+});
+
+test('sinal: gera a cobrança, avisa o hóspede e mostra o QR Code', async () => {
+  const mp = ligarPix();
+  const { anfitriao, res, hospede } = await pedirSinal(mp, '800,50');
+  assert.match(res.corpo, /Aguardando o sinal/);
+  assert.match(estado.salvo.summary, /^💠 Aguardando sinal/);
+
+  const { corpo, chave } = mp.criadas[0];
+  assert.equal(corpo.total_amount, '800.50');
+  assert.equal(corpo.transactions.payments[0].amount, '800.50');
+  assert.equal(corpo.transactions.payments[0].expiration_time, 'PT24H');
+  assert.match(corpo.external_reference, /^[\w-]{1,64}$/);
+  assert.ok(chave);
+
+  const aoHospede = emailsEnviados.at(-1);
+  assert.equal(aoHospede.to[0], 'maria@exemplo.com');
+  assert.deepEqual(paramsDoLink(aoHospede.html), hospede);
+
+  const pagina = await verSinal(hospede);
+  assert.match(pagina.corpo, /data:image\/png;base64,aGk=/);
+  assert.match(pagina.corpo, /000201&lt;pix&gt;/);
+  assert.match(pagina.corpo, /R\$\s800,50/);
+  assert.ok(!pagina.corpo.includes('99999-1234'), 'a página do hóspede não mostra contatos');
+
+  // Clique repetido não gera outra cobrança
+  await decidir({ ...anfitriao, acao: 'sinal', valor: '800' });
+  assert.equal(mp.criadas.length, 1);
+});
+
+test('sinal: o link do hóspede não permite decidir, e o do anfitrião não abre a página do Pix', async () => {
+  const { anfitriao, hospede } = await pedirSinal(ligarPix());
+  assert.equal((await abrir(hospede)).statusCode, 403);
+  assert.equal((await decidir({ ...hospede, acao: 'confirmar' })).statusCode, 403);
+  assert.equal((await verSinal(anfitriao)).statusCode, 403);
+});
+
+test('sinal: valor inválido ou acima do total é recusado', async () => {
+  const mp = ligarPix();
+  const params = await criarPedido();
+  for (const valor of ['', 'abc', '0', '-5', '1600.01', undefined, 'Infinity']) {
+    assert.equal((await decidir({ ...params, acao: 'sinal', valor })).statusCode, 400, `valor ${valor}`);
+  }
+  assert.equal(mp.criadas.length, 0);
+});
+
+test('sinal: Pix pago confirma pelo webhook uma vez só', async () => {
+  const mp = ligarPix();
+  const { anfitriao, hospede } = await pedirSinal(mp);
+  await avisoMp('ORD1');
+  assert.match(estado.salvo.summary, /^💠/, 'aviso sem pagamento não confirma');
+
+  mp.pagar();
+  const antes = emailsEnviados.length;
+  assert.equal((await avisoMp('ORD1')).statusCode, 200);
+  assert.match(estado.salvo.summary, /^✅ Reserva: /);
+  assert.match(estado.salvo.description, /Sinal de R\$\s800 pago via Pix/);
+  assert.match(estado.salvo.description, /WhatsApp/, 'mantém o que já estava no evento');
+  const novos = emailsEnviados.slice(antes);
+  assert.deepEqual(novos.map((e) => e.to[0]).sort(), ['anfitriao@exemplo.com', 'maria@exemplo.com']);
+  assert.match(novos.find((e) => e.to[0] === 'maria@exemplo.com').html, /Sinal pago/);
+  assert.ok(mp.chavesEmail.slice(-2).every(Boolean));
+
+  await avisoMp('ORD1');
+  assert.equal(emailsEnviados.length, antes + 2);
+  assert.match((await verSinal(hospede)).corpo, /Reserva confirmada/);
+  assert.match((await decidir({ ...anfitriao, acao: 'recusar' })).corpo, /foi pago via Pix/);
+  assert.ok(estado.salvo, 'reserva paga não é apagada pelo link');
+});
+
+test('sinal: a página do hóspede confirma mesmo se o webhook não chegar', async () => {
+  const mp = ligarPix();
+  const { hospede } = await pedirSinal(mp);
+  assert.equal((await verSinal({ ...hospede, formato: 'json' })).corpo.estado, 'aguardando');
+  mp.pagar();
+  assert.equal((await verSinal({ ...hospede, formato: 'json' })).corpo.estado, 'pago');
+  assert.match(estado.salvo.summary, /^✅/);
+});
+
+test('webhook: assinatura forjada -> 401; id em minúsculas, simulação e outros tópicos funcionam', async () => {
+  const mp = ligarPix();
+  await pedirSinal(mp);
+  mp.pagar();
+  assert.equal((await avisoMp('ORD1', { segredo: 'outro' })).statusCode, 401);
+  assert.equal((await chamar(webhook, { method: 'POST', query: { 'data.id': 'ORD1', type: 'order' }, headers: {} })).statusCode, 401);
+  assert.equal((await avisoMp('ORD1', { type: 'payment' })).statusCode, 200);
+  assert.match(estado.salvo.summary, /^💠/);
+  assert.equal((await avisoMp('123456')).statusCode, 200, 'simulação do painel');
+  assert.equal((await avisoMp('ORD1', { assinarComo: 'ord1' })).statusCode, 200);
+  assert.match(estado.salvo.summary, /^✅/);
+});
+
+test('webhook: Pix sem pedido ou com valor diferente alerta o anfitrião e não confirma', async () => {
+  const mp = ligarPix();
+  await pedirSinal(mp);
+  mp.pagar().total_amount = '1.00';
+  await avisoMp('ORD1');
+  assert.match(estado.salvo.summary, /^💠/);
+  assert.match(emailsEnviados.at(-1).subject, /precisa da sua atenção/);
+
+  estado.salvo = null;
+  assert.equal((await avisoMp('ORD1')).statusCode, 200);
+  assert.match(emailsEnviados.at(-1).subject, /precisa da sua atenção/);
+
+  // Cobrança de outro sistema na mesma conta: ignorada
+  const antes = emailsEnviados.length;
+  mp.orders.get('ORD1').external_reference = 'loja-9';
+  await avisoMp('ORD1');
+  assert.equal(emailsEnviados.length, antes);
+});
+
+test('webhook: Google fora do ar -> 500, para o Mercado Pago tentar de novo', async () => {
+  const mp = ligarPix();
+  await pedirSinal(mp);
+  mp.pagar();
+  const { salvo } = estado;
+  Object.defineProperty(estado, 'salvo', { configurable: true, get() { throw new Error('fora do ar'); } });
+  const res = await avisoMp('ORD1');
+  Object.defineProperty(estado, 'salvo', { configurable: true, writable: true, enumerable: true, value: salvo });
+  assert.equal(res.statusCode, 500);
+});
+
+test('sinal: recusar cancela o Pix antes; se o cancelamento falhar, nada muda', async () => {
+  const mp = ligarPix();
+  const { anfitriao, hospede } = await pedirSinal(mp);
+  mp.falharCancelar = true;
+  assert.equal((await decidir({ ...anfitriao, acao: 'recusar' })).statusCode, 502);
+  assert.ok(estado.salvo);
+
+  mp.falharCancelar = false;
+  assert.match((await decidir({ ...anfitriao, acao: 'recusar' })).corpo, /Pedido recusado/);
+  assert.equal(mp.orders.get('ORD1').status, 'canceled');
+  assert.equal(estado.salvo, null);
+  assert.equal((await verSinal(hospede)).statusCode, 404);
+});
+
+test('sinal: confirmar sem esperar cancela o Pix, e o hóspede vê a reserva confirmada', async () => {
+  const mp = ligarPix();
+  const { anfitriao, hospede } = await pedirSinal(mp);
+  await decidir({ ...anfitriao, acao: 'confirmar' });
+  assert.equal(mp.orders.get('ORD1').status, 'canceled');
+  assert.match((await verSinal(hospede)).corpo, /não é preciso pagar/);
+});
+
+test('sinal: Pix expirado pode ser gerado de novo, com outra chave', async () => {
+  const mp = ligarPix();
+  const { anfitriao, hospede } = await pedirSinal(mp);
+  mp.orders.get('ORD1').status = 'canceled';
+  assert.match((await verSinal(hospede)).corpo, /expirou/);
+  assert.match((await abrir(anfitriao)).corpo, /Gerar um novo Pix/);
+  await decidir({ ...anfitriao, acao: 'sinal', valor: '800' });
+  assert.equal(mp.criadas.length, 2);
+  assert.notEqual(mp.criadas[0].chave, mp.criadas[1].chave);
+  mp.pagar('ORD2');
+  await avisoMp('ORD2');
+  assert.match(estado.salvo.summary, /^✅/);
+});
+
+test('sinal: página, e-mail e mensagem no idioma do hóspede', async () => {
+  ligarPix();
+  await chamar(reservar, pedido({ idioma: 'en' }));
+  const aoAnfitriao = emailsEnviados.find((e) => e.to[0] === 'anfitriao@exemplo.com');
+  const params = Object.fromEntries(
+    new URL(aoAnfitriao.html.match(/href="(https:\/\/casa\.exemplo\/api\/solicitacao[^"]+)"/)[1].replaceAll('&amp;', '&')).searchParams
+  );
+  assert.match((await abrir(params)).corpo, /exige conta em banco brasileiro/);
+  const res = await decidir({ ...params, acao: 'sinal', valor: '800' });
+  assert.match(res.corpo, /pay%20the%20R%24800%20deposit/);
+  assert.match(emailsEnviados.at(-1).html, /Pay with Pix/);
+  assert.match((await verSinal(paramsDoLink(res.corpo))).corpo, /<html lang="en-US">[\s\S]*Pay the deposit to confirm/);
 });

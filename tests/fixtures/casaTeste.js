@@ -5,6 +5,7 @@ export const CASA_TESTE = {
   horarios: { checkIn: '15:00', checkOut: '11:00' },
   minimoNoites: 2,
   precos: { diaria: 500, taxaLimpeza: 100, hospedesIncluidos: 4, valorHospedeExtra: 50 },
+  sinal: { percentual: 50, horas: 24 },
   temporadas: [
     { nome: 'Réveillon', de: '12-30', ate: '01-01', diaria: 1500, minimoNoites: 3 },
     { nome: 'Carnaval', carnaval: true, diaria: 1200, minimoNoites: 4 },

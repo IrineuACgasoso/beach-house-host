@@ -106,11 +106,12 @@ O código está pronto; falta o conteúdo que só você tem. Tudo se edita em `s
 - [x] Link do mapa do Rei das Coxinhas corrigido.
 - [ ] 🙋 `icon.png`, `logo.png` e `watermark.png` em `src/assets` não são usados: apagar ou guardar em outro lugar?
 
-### 🔶 Etapa 7 — Opcionais
+### 🔄 Etapa 7 — Opcionais
 - [x] Inglês (`/en/`) e espanhol (`/es/`): site, formulário, e-mails ao hóspede, política de privacidade e páginas próprias para o Google. O anfitrião continua lendo tudo em português e vê o idioma do hóspede no pedido.
 - [x] Preços editáveis sem deploy por planilha do Google (opcional). Se o preço mudar com o formulário aberto, o total é atualizado na tela e o hóspede confirma de novo.
 - [ ] 🙋 Peça para alguém que fale bem inglês e espanhol ler as traduções, principalmente a política de privacidade.
-- [ ] Pagamento de sinal via Pix (Mercado Pago) com confirmação automática.
+- [x] Sinal via Pix (Mercado Pago) com confirmação automática. Nada é cobrado no pedido: o anfitrião aceita, define o valor e só então o Pix é gerado (liga com as chaves 🙋).
+- [ ] 🙋 Confirmar percentual e prazo do sinal em `shared/casa.js` (hoje: 50% e 24 horas, valores de EXEMPLO) e fazer um pagamento de teste antes de usar.
 
 ---
 
@@ -158,6 +159,22 @@ Como preencher **Temporadas**:
 - Mínimo de noites vazio usa o mínimo geral da aba Preços.
 
 A mudança aparece no site em alguns minutos. Se houver um valor inválido, o site usa a última leitura boa; sem nenhuma, a agenda mostra "Não foi possível carregar" em vez de um preço errado. O motivo, com a célula, fica nos *Logs* da Vercel.
+
+---
+
+## Sinal via Pix (Etapa 7, opcional)
+Sem as chaves, a página do anfitrião continua só com confirmar e recusar.
+1. No [painel de desenvolvedores do Mercado Pago](https://www.mercadopago.com.br/developers/panel/app), crie uma aplicação de pagamentos online com **Checkout Transparente** e **API de Orders**. A conta precisa ter uma chave Pix cadastrada.
+2. Em *Webhooks → Configurar notificações*, no modo produção, use a URL `https://SEU-DOMINIO/api/webhook-mercadopago` e marque só o evento **Order (Mercado Pago)**. Copie a assinatura secreta.
+3. Na Vercel, defina **`MERCADO_PAGO_ACCESS_TOKEN`** (Access Token de produção) e **`MERCADO_PAGO_WEBHOOK_SECRET`** (a assinatura secreta), confira se `RESERVA_SECRET` existe e faça um novo deploy.
+4. Faça um pedido de teste, peça um sinal de R$ 1, pague e veja o evento ficar verde na agenda. Depois devolva o valor pelo Mercado Pago.
+
+Como funciona:
+- **Amarelo ⏳** é pedido novo, **azul 💠** é sinal pedido, **verde ✅** é reserva confirmada.
+- As datas continuam bloqueadas quando o Pix expira. Abra o mesmo link do e-mail para gerar outro Pix ou recusar.
+- Para desistir com um Pix em aberto, use o link em vez de apagar o evento: ele cancela a cobrança. Se um Pix for pago sem pedido em aberto, você recebe um e-mail de alerta.
+- Devoluções são feitas por você no Mercado Pago e não mudam a agenda.
+- O Mercado Pago cobra uma tarifa por Pix recebido; veja a da sua conta.
 
 ---
 

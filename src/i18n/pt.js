@@ -45,7 +45,7 @@ export default {
     estadia: 'Estadia', capacidade: (n) => `Até ${n} hóspedes`,
     minimo: (noites) => `Mínimo de ${noites} (pode ser maior em feriados e na alta temporada)`,
     minimoVariavel: 'O mínimo de noites varia com as datas',
-    pagamento: 'Pagamento', semCobranca: 'Nada é cobrado pelo site',
+    pagamento: 'Pagamento', semCobranca: 'Nada é cobrado ao enviar o pedido',
     sinalPadrao: 'Sinal e forma de pagamento são combinados antes da confirmação',
     cancelamento: 'Cancelamento', cancelamentoPadrao: 'Consulte as condições com a gente antes de confirmar a reserva',
   },

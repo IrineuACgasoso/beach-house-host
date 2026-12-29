@@ -45,7 +45,7 @@ export default {
     estadia: 'Your stay', capacidade: (n) => `Up to ${n} guests`,
     minimo: (noites) => `Minimum of ${noites} (can be longer on holidays and in high season)`,
     minimoVariavel: 'The minimum stay depends on the dates',
-    pagamento: 'Payment', semCobranca: 'Nothing is charged on the website',
+    pagamento: 'Payment', semCobranca: 'Nothing is charged when you send a request',
     sinalPadrao: 'Deposit and payment method are agreed before confirmation',
     cancelamento: 'Cancellation', cancelamentoPadrao: 'Ask us about the conditions before confirming your booking',
   },

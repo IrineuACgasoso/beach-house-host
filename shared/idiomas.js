@@ -1,5 +1,7 @@
 // shared/idiomas.js — idiomas do site e formatos de data, hora e texto. Usado no site, na API e nos e-mails.
 
+import { FUSO_CASA } from './datas.js';
+
 export const IDIOMAS = ['pt', 'en', 'es'];
 export const IDIOMA_PADRAO = 'pt';
 
@@ -33,6 +35,12 @@ export function formatarData(iso, idioma = IDIOMA_PADRAO) {
 
 /** Igual a formatarData, sem o ano. */
 export const formatarDiaMes = (iso, idioma) => formatarData(iso, idioma).slice(0, -5);
+
+/** Dia e hora no fuso da casa, com o mês por extenso: '30 de dez., 14:30' · 'Dec 30, 14:30' */
+export const formatarPrazo = (instante, idioma = IDIOMA_PADRAO) =>
+  new Intl.DateTimeFormat(LOCALES[idioma], {
+    timeZone: FUSO_CASA, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(instante));
 
 /** '15:00' -> '15h' · '3 pm' · '15:00' */
 export function formatarHora(hora, idioma = IDIOMA_PADRAO) {
