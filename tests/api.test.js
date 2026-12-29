@@ -102,7 +102,7 @@ beforeEach(() => {
   estado.planilha = null;
   emailsEnviados = [];
   for (const nome of ['GOOGLE_SHEETS_ID', 'RESEND_FROM_EMAIL', 'RESEND_REPLY_TO', 'TURNSTILE_SECRET_KEY', 'VERCEL_PROJECT_PRODUCTION_URL',
-    'MERCADO_PAGO_ACCESS_TOKEN', 'MERCADO_PAGO_WEBHOOK_SECRET']) {
+    'MERCADO_PAGO_ACCESS_TOKEN', 'MERCADO_PAGO_WEBHOOK_SECRET', 'CHAVE_PIX']) {
     delete process.env[nome];
   }
   process.env.RESERVA_SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -629,4 +629,59 @@ test('sinal: página, e-mail e mensagem no idioma do hóspede', async () => {
   assert.match(res.corpo, /pay%20the%20R%24800%20deposit/);
   assert.match(emailsEnviados.at(-1).html, /Pay with Pix/);
   assert.match((await verSinal(paramsDoLink(res.corpo))).corpo, /<html lang="en-US">[\s\S]*Pay the deposit to confirm/);
+});
+
+const mensagemWhatsApp = (html) => new URL(html.match(/href="(https:\/\/wa\.me[^"]+)"/)[1].replaceAll('&amp;', '&')).searchParams.get('text');
+
+test('sinal manual: com CHAVE_PIX, o WhatsApp abre com a chave e 50% do total, sem mudar o pedido', async () => {
+  process.env.CHAVE_PIX = 'chave@exemplo.com';
+  const res = await abrir(await criarPedido());
+  const texto = mensagemWhatsApp(res.corpo);
+  assert.match(texto, /sinal de R\$\s?800 via Pix em até 24 horas/);
+  assert.match(texto, /\nchave@exemplo\.com\n/);
+  assert.match(estado.salvo.summary, /^⏳/);
+});
+
+test('sinal manual: o Pix automático substitui o botão da chave', async () => {
+  process.env.CHAVE_PIX = 'chave@exemplo.com';
+  ligarPix();
+  const { corpo } = await abrir(await criarPedido());
+  assert.ok(!corpo.includes('chave%40exemplo.com'));
+  assert.match(corpo, /value="sinal"/);
+});
+
+test('sinal no cartão: monta a mensagem com o link e mantém o pedido pendente', async () => {
+  const params = await criarPedido();
+  const res = await decidir({ ...params, acao: 'cartao', valor: '800', link: 'https://mpago.la/abc?x="><script>' });
+  assert.equal(res.statusCode, 200);
+  assert.ok(!res.corpo.includes('"><script>'));
+  assert.match(mensagemWhatsApp(res.corpo), /R\$\s?800 no cartão[\s\S]*https:\/\/mpago\.la\/abc/);
+  assert.match(estado.salvo.summary, /^⏳/);
+});
+
+test('sinal no cartão: recusa link que não é https e valor acima do total', async () => {
+  const params = await criarPedido();
+  for (const extra of [{ valor: '800', link: 'javascript:alert(1)' }, { valor: '800', link: '' }, { valor: '1601', link: 'https://mpago.la/a' }]) {
+    assert.equal((await decidir({ ...params, acao: 'cartao', ...extra })).statusCode, 400);
+  }
+});
+
+test('sinal no cartão: com um Pix automático em aberto, não cobra duas vezes', async () => {
+  const { anfitriao } = await pedirSinal(ligarPix(), '800');
+  const res = await decidir({ ...anfitriao, acao: 'cartao', valor: '800', link: 'https://mpago.la/a' });
+  assert.match(res.corpo, /Aguardando o sinal/);
+  assert.ok(!res.corpo.includes('mpago.la'));
+});
+
+test('sinal manual e cartão: mensagens no idioma do hóspede', async () => {
+  process.env.CHAVE_PIX = 'chave@exemplo.com';
+  for (const [idioma, pix, cartao] of [['en', /Pix key:/, /by card within 24 hours/], ['es', /Clave Pix:/, /con tarjeta/]]) {
+    emailsEnviados.length = 0;
+    await chamar(reservar, pedido({ idioma }));
+    const link = emailsEnviados[0].html.match(/href="(https:\/\/casa\.exemplo\/api\/solicitacao[^"]+)"/)[1].replaceAll('&amp;', '&');
+    const params = Object.fromEntries(new URL(link).searchParams);
+    assert.match(mensagemWhatsApp((await abrir(params)).corpo), pix);
+    const res = await decidir({ ...params, acao: 'cartao', valor: '800', link: 'https://mpago.la/a' });
+    assert.match(mensagemWhatsApp(res.corpo), cartao);
+  }
 });

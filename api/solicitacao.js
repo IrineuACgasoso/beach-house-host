@@ -1,6 +1,7 @@
 // api/solicitacao.js
 // Página do anfitrião para decidir sobre um pedido (link assinado enviado por e-mail):
-// confirmar, recusar ou, com o Mercado Pago configurado, pedir o sinal via Pix.
+// confirmar, recusar ou pedir o sinal. O sinal pode ser combinado à mão pelo WhatsApp (chave Pix ou link de
+// pagamento no cartão) ou, com o Mercado Pago configurado, por um Pix que confirma a reserva sozinho.
 //
 // GET  só MOSTRA o pedido. Programas de e-mail e antivírus abrem links sozinhos: se o GET já agisse,
 //      uma reserva poderia ser confirmada ou apagada sem ninguém clicar. (A única mudança possível no GET é
@@ -31,18 +32,30 @@ const MENSAGENS = {
     recusar: (nome, de, ate) => `Olá, ${nome}! Infelizmente não conseguimos confirmar a Casa 210 de ${de} a ${ate}. Quer tentar outras datas?`,
     sinal: (nome, de, ate, { valor, prazo, link }) =>
       `Olá, ${nome}! Seu pedido na Casa 210 de ${de} a ${ate} foi aceito. Para confirmar, pague o sinal de ${valor} via Pix até ${prazo}: ${link}`,
+    pixManual: (nome, de, ate, { valor, horas, chave }) =>
+      `Olá, ${nome}! Seu pedido na Casa 210 de ${de} a ${ate} foi aceito. Para confirmar, envie o sinal de ${valor} via Pix em até ${horas} horas.\n\nChave Pix:\n${chave}\n\nAssim que o valor cair, eu confirmo a reserva por aqui.`,
+    cartao: (nome, de, ate, { valor, horas, link }) =>
+      `Olá, ${nome}! Seu pedido na Casa 210 de ${de} a ${ate} foi aceito. Para confirmar, pague o sinal de ${valor} no cartão em até ${horas} horas:\n${link}\n\nAssim que o pagamento for aprovado, eu confirmo a reserva por aqui.`,
   },
   en: {
     confirmar: (nome, de, ate) => `Hi, ${nome}! Your booking at Casa 210 from ${de} to ${ate} is confirmed. 🎉`,
     recusar: (nome, de, ate) => `Hi, ${nome}! Unfortunately we can't confirm Casa 210 from ${de} to ${ate}. Would you like to try other dates?`,
     sinal: (nome, de, ate, { valor, prazo, link }) =>
       `Hi, ${nome}! Your request for Casa 210 from ${de} to ${ate} was accepted. To confirm it, pay the ${valor} deposit via Pix by ${prazo} (Brasília time): ${link}`,
+    pixManual: (nome, de, ate, { valor, horas, chave }) =>
+      `Hi, ${nome}! Your request for Casa 210 from ${de} to ${ate} was accepted. To confirm it, send the ${valor} deposit via Pix within ${horas} hours.\n\nPix key:\n${chave}\n\nPix requires an account at a Brazilian bank. If you don't have one, let me know and I'll send you a card payment link.`,
+    cartao: (nome, de, ate, { valor, horas, link }) =>
+      `Hi, ${nome}! Your request for Casa 210 from ${de} to ${ate} was accepted. To confirm it, pay the ${valor} deposit by card within ${horas} hours:\n${link}\n\nThe amount is in Brazilian reais. I'll confirm your booking here once the payment is approved.`,
   },
   es: {
     confirmar: (nome, de, ate) => `¡Hola, ${nome}! Tu reserva en Casa 210 del ${de} al ${ate} está confirmada. 🎉`,
     recusar: (nome, de, ate) => `¡Hola, ${nome}! Lamentablemente no podemos confirmar Casa 210 del ${de} al ${ate}. ¿Quieres probar otras fechas?`,
     sinal: (nome, de, ate, { valor, prazo, link }) =>
       `¡Hola, ${nome}! Tu solicitud en Casa 210 del ${de} al ${ate} fue aceptada. Para confirmarla, paga la seña de ${valor} por Pix antes del ${prazo} (hora de Brasilia): ${link}`,
+    pixManual: (nome, de, ate, { valor, horas, chave }) =>
+      `¡Hola, ${nome}! Tu solicitud en Casa 210 del ${de} al ${ate} fue aceptada. Para confirmarla, envía la seña de ${valor} por Pix en un plazo de ${horas} horas.\n\nClave Pix:\n${chave}\n\nPix requiere una cuenta en un banco de Brasil. Si no tienes una, avísame y te envío un enlace para pagar con tarjeta.`,
+    cartao: (nome, de, ate, { valor, horas, link }) =>
+      `¡Hola, ${nome}! Tu solicitud en Casa 210 del ${de} al ${ate} fue aceptada. Para confirmarla, paga la seña de ${valor} con tarjeta en un plazo de ${horas} horas:\n${link}\n\nEl importe está en reales brasileños. Confirmo tu reserva por aquí cuando se apruebe el pago.`,
   },
 };
 const mensagem = (tipo, p, extra) =>
@@ -98,10 +111,46 @@ const formularioSinal = (id, t, pedido, rotulo) =>
   <button class="principal" name="acao" value="sinal">${rotulo}</button>`
   );
 
+/** Link https de pagamento colado pelo anfitrião, ou null. */
+function lerLinkPagamento(texto) {
+  try {
+    const url = new URL(String(texto ?? '').trim());
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sinal combinado à mão: abre o WhatsApp com a mensagem pronta e não muda nada no pedido. */
+function pedirPixNoWhatsApp(pedido) {
+  const chave = process.env.CHAVE_PIX?.trim();
+  const valor = valorSugerido(pedido);
+  if (!chave || !valor) return '';
+  const botao = botaoWhatsApp(
+    pedido,
+    mensagem('pixManual', pedido, { valor: formatarMoeda(valor, pedido.idioma), horas: CASA.sinal.horas, chave }),
+    `Pedir o sinal de ${formatarMoeda(valor)} via Pix no WhatsApp`
+  );
+  return botao && `${botao}
+<p class="nota">A mensagem abre pronta, e você pode mudar o valor antes de enviar. Só confirme a reserva depois de ver o dinheiro no extrato.</p>`;
+}
+
+const formularioCartao = (id, t, pedido) => `<details>
+<summary>Pedir o sinal no cartão</summary>
+<p class="nota">Crie um link de pagamento no Mercado Pago com o valor do sinal e cole aqui.</p>
+${formulario(id, t, `<label>Sinal em reais<input type="number" name="valor" inputmode="decimal" min="1" ${
+    pedido.valorTotal ? `max="${pedido.valorTotal}"` : ''
+  } step="0.01" value="${valorSugerido(pedido)}" required></label>
+  <label>Link de pagamento<input type="url" name="link" placeholder="https://" pattern="https://.+" required></label>
+  <button class="secundario" name="acao" value="cartao">Preparar a mensagem</button>`)}
+</details>`;
+
 function telaPendente(res, id, t, pedido) {
   const comSinal = sinalDisponivel(pedido);
+  const comWhatsApp = Boolean(numeroComPais(pedido.telefone));
   return responder(res, 200, 'Pedido de reserva', `${resumo(pedido)}
-${comSinal ? formularioSinal(id, t, pedido, 'Aceitar e pedir o sinal via Pix') : ''}
+${comSinal ? formularioSinal(id, t, pedido, 'Aceitar e pedir o sinal via Pix') : pedirPixNoWhatsApp(pedido)}
+${comWhatsApp ? formularioCartao(id, t, pedido) : ''}
 ${formulario(id, t, `<button class="${comSinal ? 'secundario' : 'principal'}" name="acao" value="confirmar">${
     comSinal ? 'Confirmar sem pedir sinal' : 'Confirmar reserva'
   }</button>
@@ -150,7 +199,7 @@ export default async function handler(req, res) {
     return responder(res, 405, 'Método não permitido', '');
   }
 
-  const { id, t, acao, valor: valorEnviado } = lerParametros(req);
+  const { id, t, acao, valor: valorEnviado, link: linkEnviado } = lerParametros(req);
   if (!assinaturaValida(id, t)) {
     return responder(res, 403, 'Link inválido', '<p>Abra o link direto do e-mail da solicitação.</p>');
   }
@@ -182,6 +231,20 @@ export default async function handler(req, res) {
         return responder(res, 400, 'Valor do sinal inválido', '<p>Use um valor a partir de R$ 1 e que não passe do total da estadia. Volte e tente de novo.</p>');
       }
       return await pedirSinal(res, id, t, pedido, valor);
+    }
+
+    // Só monta a mensagem: o pedido continua pendente até o anfitrião confirmar.
+    if (acao === 'cartao') {
+      if (pixAberto) return telaAguardando(res, id, t, pedido, estado); // evita cobrar o sinal duas vezes
+      const valor = lerValor(valorEnviado, pedido);
+      const link = lerLinkPagamento(linkEnviado);
+      if (!valor || !link) {
+        return responder(res, 400, 'Confira o valor e o link', '<p>O valor começa em R$ 1 e não passa do total da estadia. O link precisa começar com https://. Volte e tente de novo.</p>');
+      }
+      const texto = mensagem('cartao', pedido, { valor: formatarMoeda(valor, pedido.idioma), horas: CASA.sinal.horas, link });
+      return responder(res, 200, 'Mensagem pronta', `<p>Confira se o link cobra mesmo <strong>${formatarMoeda(valor)}</strong>:<br><a href="${escaparHtml(link)}" style="word-break: break-all">${escaparHtml(link)}</a></p>
+${botaoWhatsApp(pedido, texto, 'Enviar no WhatsApp')}
+<p class="nota">O pedido continua pendente. Quando o pagamento for aprovado, abra de novo o link do e-mail e confirme a reserva.</p>`);
     }
 
     if (acao !== 'confirmar' && acao !== 'recusar') return responder(res, 400, 'Ação inválida', '');

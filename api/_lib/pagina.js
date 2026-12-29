@@ -43,6 +43,9 @@ export function responderPagina(res, status, titulo, conteudo, { lang = 'pt-BR',
     border-radius: 12px; font: inherit; }
   textarea { font: 13px/1.5 ui-monospace, monospace; resize: none; word-break: break-all; }
   form + form { margin-top: 24px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+  label + label { margin-top: 14px; }
+  details { margin: 18px 0; padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; }
+  summary { color: ${VERDE}; font-weight: 600; cursor: pointer; }
   .qr { display: block; width: 240px; max-width: 100%; margin: 0 auto 20px; }
   .nota { font-size: 14px; color: #64748b; }
   :focus-visible { outline: 3px solid ${AREIA}; outline-offset: 2px; }

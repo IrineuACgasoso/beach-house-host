@@ -164,7 +164,17 @@ A mudança aparece no site em alguns minutos. Se houver um valor inválido, o si
 
 ---
 
-## Sinal via Pix (Etapa 7, opcional)
+## Sinal pelo WhatsApp (jeito manual, recomendado para começar)
+1. Na Vercel, defina **`CHAVE_PIX`** com a sua chave e faça um novo deploy. Telefone como chave leva `+55` na frente.
+2. Abra o link do e-mail do pedido e use **Pedir o sinal via Pix no WhatsApp**. A mensagem sai no idioma do hóspede, com 50% do total.
+3. Para cartão, crie um link de pagamento no Mercado Pago com o valor do sinal, cole em **Pedir o sinal no cartão** e envie a mensagem. Não precisa de chave na Vercel.
+4. Confira o dinheiro no extrato (nunca só pelo comprovante), abra o link do e-mail de novo e confirme a reserva.
+
+O pedido continua ⏳ pendente e com as datas bloqueadas até você confirmar ou recusar; nada expira sozinho. Se o Pix automático abaixo for ligado, ele substitui o botão do Pix manual.
+
+---
+
+## Sinal via Pix automático (Etapa 7, opcional)
 Sem as chaves, a página do anfitrião continua só com confirmar e recusar.
 1. No [painel de desenvolvedores do Mercado Pago](https://www.mercadopago.com.br/developers/panel/app), crie uma aplicação de pagamentos online com **Checkout Transparente** e **API de Orders**. A conta precisa ter uma chave Pix cadastrada.
 2. Em *Webhooks → Configurar notificações*, no modo produção, use a URL `https://SEU-DOMINIO/api/webhook-mercadopago` e marque só o evento **Order (Mercado Pago)**. Copie a assinatura secreta.
