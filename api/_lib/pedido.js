@@ -23,19 +23,28 @@ function situacaoDoEvento(situacao, titulo = '') {
   return 'resolvido';
 }
 
-/** Dados do pedido guardados no evento, ou null se ele já foi apagado. */
-export async function buscarPedido(id) {
-  let evento;
+/** Evento da agenda, ou null se ele já foi apagado. */
+export async function buscarEvento(id) {
   try {
-    evento = await obterEvento(id);
+    const evento = await obterEvento(id);
+    return evento && evento.status !== 'cancelled' ? evento : null;
   } catch (erro) {
     if (naoExisteMais(erro)) return null;
     throw erro;
   }
-  if (!evento || evento.status === 'cancelled') return null;
+}
+
+/** Dados do pedido guardados no evento, ou null se ele já foi apagado. */
+export async function buscarPedido(id) {
+  const evento = await buscarEvento(id);
+  return evento && pedidoDoEvento({ ...evento, id });
+}
+
+export function pedidoDoEvento(evento) {
   const dados = evento.extendedProperties?.private ?? {};
   return {
-    id,
+    id: evento.id,
+    doSite: Boolean(dados.situacao), // false: evento criado à mão na agenda
     nome: dados.nome || 'Hóspede',
     telefone: dados.telefone || '',
     email: dados.email || '',

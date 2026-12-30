@@ -27,6 +27,7 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 * **Três idiomas:** português, inglês (`/en/`) e espanhol (`/es/`), inclusive nos e-mails ao hóspede.
 * **Preços sem deploy:** diárias e temporadas podem vir de uma planilha do Google.
 * **Sinal via Pix (opcional):** o anfitrião aceita o pedido e gera um Pix do Mercado Pago; quando ele é pago, a reserva é confirmada sozinha.
+* **Painel da casa:** tela privada em `/admin/` com as próximas reservas e o bloqueio de datas.
 * **Guia Local:** Seção dedicada com dicas de turismo, regras da casa e galeria de fotos.
 
 ---
@@ -52,7 +53,8 @@ Um sistema web completo (Full-stack) desenvolvido para gerenciar as reservas de 
 ## 🧭 Arquitetura
 
 ```
-api/          Funções da Vercel: disponibilidade, pedido de reserva, confirmar/recusar e sinal via Pix
+api/          Funções da Vercel: disponibilidade, pedido de reserva, confirmar/recusar, sinal via Pix e painel da casa
+admin/        Página do painel da casa (o código fica em src/features/admin)
 shared/       Regras usadas pelo site E pela API: preços, datas, validação (com testes)
 src/
   i18n/       Textos fixos em português, inglês e espanhol, e a troca de idioma

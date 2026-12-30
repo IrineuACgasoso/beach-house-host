@@ -88,7 +88,8 @@ export default function seo() {
       apply: 'build',
       transformIndexHtml: {
         order: 'post',
-        handler(_html, { bundle }) {
+        handler(_html, { bundle, path }) {
+          if (path !== '/index.html') return []; // o painel da casa não precisa disso
           const arquivos = Object.values(bundle).filter(({ type }) => type === 'asset');
 
           const preloads = PRE_CARREGAR.map(({ nome, attrs }) => {

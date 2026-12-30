@@ -6,7 +6,7 @@ import { createHmac } from 'node:crypto';
 import { hojeIso, somarDias } from '../shared/datas.js';
 import { CASA_SIMPLES } from './fixtures/casaTeste.js';
 
-const estado = { eventos: [], inseridos: [], consultas: [], falharGoogle: false, salvo: null, planilha: null };
+const estado = { eventos: [], inseridos: [], consultas: [], falharGoogle: false, salvo: null, planilha: null, agenda: [] };
 
 mock.module(new URL('../api/_lib/google.js', import.meta.url).href, {
   exports: {
@@ -15,6 +15,10 @@ mock.module(new URL('../api/_lib/google.js', import.meta.url).href, {
       if (estado.falharGoogle) throw new Error('Google fora do ar');
       estado.consultas.push(intervalo);
       return estado.eventos;
+    },
+    listarAgenda: async () => {
+      if (estado.falharGoogle) throw new Error('Google fora do ar');
+      return estado.agenda;
     },
     lerPlanilha: async () => {
       if (!estado.planilha) throw new Error('Planilha inacessível');
@@ -53,7 +57,9 @@ mock.module(new URL('../shared/casa.js', import.meta.url).href, {
 const { default: reservar } = await import('../api/reservar.js');
 const { default: solicitacao } = await import('../api/solicitacao.js');
 const { default: paginaSinal } = await import('../api/sinal.js');
+const { default: admin } = await import('../api/admin.js');
 const { default: webhook } = await import('../api/webhook-mercadopago.js');
+const { sessaoValida } = await import('../api/_lib/sessao.js');
 const { casaAtual } = await import('../api/_lib/casa.js');
 const { default: disponibilidade } = await import('../api/disponibilidade.js');
 
@@ -100,9 +106,10 @@ beforeEach(() => {
   estado.salvo = null;
   estado.falharGoogle = false;
   estado.planilha = null;
+  estado.agenda = [];
   emailsEnviados = [];
   for (const nome of ['GOOGLE_SHEETS_ID', 'RESEND_FROM_EMAIL', 'RESEND_REPLY_TO', 'TURNSTILE_SECRET_KEY', 'VERCEL_PROJECT_PRODUCTION_URL',
-    'MERCADO_PAGO_ACCESS_TOKEN', 'MERCADO_PAGO_WEBHOOK_SECRET', 'CHAVE_PIX']) {
+    'MERCADO_PAGO_ACCESS_TOKEN', 'MERCADO_PAGO_WEBHOOK_SECRET', 'CHAVE_PIX', 'ADMIN_SENHA']) {
     delete process.env[nome];
   }
   process.env.RESERVA_SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -684,4 +691,132 @@ test('sinal manual e cartão: mensagens no idioma do hóspede', async () => {
     const res = await decidir({ ...params, acao: 'cartao', valor: '800', link: 'https://mpago.la/a' });
     assert.match(mensagemWhatsApp(res.corpo), cartao);
   }
+});
+
+const SENHA = 'senha-da-casa-210';
+const noPainel = (body, cookie) =>
+  chamar(admin, { method: body ? 'POST' : 'GET', headers: { ...(cookie ? { cookie } : {}) }, body });
+async function entrarNoPainel() {
+  process.env.ADMIN_SENHA = SENHA;
+  const res = await noPainel({ acao: 'entrar', senha: SENHA });
+  assert.equal(res.statusCode, 200);
+  return res.headers['Set-Cookie'].split(';')[0];
+}
+
+test('painel: sem senha configurada, ou curta demais, fica desligado', async () => {
+  assert.equal((await noPainel({ acao: 'entrar', senha: '' })).statusCode, 503);
+  process.env.ADMIN_SENHA = 'curta';
+  assert.equal((await noPainel({ acao: 'entrar', senha: 'curta' })).statusCode, 503);
+});
+
+test('painel: sem sessão nada é lido nem alterado', async () => {
+  process.env.ADMIN_SENHA = SENHA;
+  estado.salvo = { id: 'evt1', extendedProperties: { private: { tipo: 'bloqueio' } } };
+  const futuro = Math.floor(Date.now() / 1000) + 9999;
+  for (const cookie of [undefined, 'casa210_admin=', `casa210_admin=${futuro}.${'a'.repeat(64)}`, `casa210_admin=${futuro}`]) {
+    const lista = await noPainel(undefined, cookie);
+    assert.equal(lista.statusCode, 401);
+    assert.equal(lista.corpo.itens, undefined);
+    assert.equal((await noPainel({ acao: 'bloquear', de: amanha, ate: amanha }, cookie)).statusCode, 401);
+    assert.equal((await noPainel({ acao: 'desbloquear', id: 'evt1' }, cookie)).statusCode, 401);
+  }
+  for (const senha of ['errada', '', undefined, [SENHA]]) {
+    const res = await noPainel({ acao: 'entrar', senha });
+    assert.equal(res.statusCode, 401);
+    assert.equal(res.headers['Set-Cookie'], undefined);
+  }
+  assert.equal(estado.inseridos.length, 0);
+  assert.ok(estado.salvo);
+});
+
+test('painel: o cookie é protegido, vence e deixa de valer quando a senha muda', async () => {
+  process.env.ADMIN_SENHA = SENHA;
+  const { headers } = await noPainel({ acao: 'entrar', senha: SENHA });
+  assert.match(headers['Set-Cookie'], /HttpOnly; Secure; SameSite=Strict/);
+  const cookie = headers['Set-Cookie'].split(';')[0];
+  assert.equal((await noPainel(undefined, `outro=1; ${cookie}`)).statusCode, 200);
+  assert.equal(sessaoValida({ headers: { cookie } }, Date.now() + 31 * 86_400_000), false);
+  process.env.ADMIN_SENHA = 'outra-senha-da-casa';
+  assert.equal((await noPainel(undefined, cookie)).statusCode, 401);
+});
+
+test('painel: muitas tentativas de senha do mesmo IP são barradas', async () => {
+  process.env.ADMIN_SENHA = SENHA;
+  const tentar = (senha) => chamar(admin, { method: 'POST', headers: { 'x-real-ip': '203.0.113.77' }, body: { acao: 'entrar', senha } });
+  for (let i = 0; i < 8; i++) assert.equal((await tentar('errada')).statusCode, 401);
+  assert.equal((await tentar(SENHA)).statusCode, 429);
+});
+
+test('painel: lista pedidos, reservas, eventos manuais e bloqueios em ordem, sem os passados', async () => {
+  const cookie = await entrarNoPainel();
+  const hoje = hojeIso();
+  const evento = (id, summary, de, ate, dados, extra) => ({
+    id, summary, start: { date: somarDias(hoje, de) }, end: { date: somarDias(hoje, ate) },
+    ...(dados ? { extendedProperties: { private: dados } } : {}), ...extra,
+  });
+  estado.agenda = [
+    evento('bloq', '🚫 Bloqueado: pintura', 20, 22, { tipo: 'bloqueio', motivo: 'pintura' }),
+    evento('manual', 'Prima Ana', 15, 17),
+    evento('ok', '✅ Reserva: Bia', 10, 12, { situacao: 'confirmada', nome: 'Bia', telefone: '(82) 99999-1234' }),
+    evento('novo', '⏳ Solicitação: Caio', 5, 7, { situacao: 'pendente', nome: 'Caio', total: 'R$ 1.600' }),
+    evento('renomeado', 'Combinado com Duda', 8, 9, { situacao: 'pendente', nome: 'Duda' }),
+    evento('sai-hoje', 'Léo', -3, 0),
+    evento('passado', 'Antigo', -5, -1),
+    evento('livre', 'Lembrete', 1, 2, null, { transparency: 'transparent' }),
+  ];
+  const { corpo, headers } = await noPainel(undefined, cookie);
+  assert.equal(headers['Cache-Control'], 'no-store');
+  assert.deepEqual(corpo.itens.map(({ id, tipo }) => [id, tipo]), [
+    ['sai-hoje', 'manual'], ['novo', 'pendente'], ['renomeado', 'manual'], ['ok', 'confirmada'], ['manual', 'manual'], ['bloq', 'bloqueio'],
+  ]);
+  const [, novo, renomeado, ok] = corpo.itens;
+  assert.match(novo.linkDecisao, /^https:\/\/casa\.exemplo\/api\/solicitacao\?id=novo&t=/);
+  assert.equal(renomeado.titulo, 'Combinado com Duda');
+  assert.equal(ok.linkDecisao, null);
+  assert.equal(ok.whatsapp, '5582999991234');
+});
+
+test('painel: bloquear fecha as noites escolhidas para o site', async () => {
+  const cookie = await entrarNoPainel();
+  const ate = somarDias(amanha, 2);
+  assert.equal((await noPainel({ acao: 'bloquear', de: amanha, ate, motivo: '  pintura\n da sala ' }, cookie)).statusCode, 201);
+  const [evento] = estado.inseridos;
+  assert.equal(evento.summary, '🚫 Bloqueado: pintura da sala');
+  assert.deepEqual([evento.start.date, evento.end.date], [amanha, somarDias(amanha, 3)]);
+
+  estado.eventos = [evento];
+  assert.equal((await chamar(reservar, pedido())).statusCode, 409);
+  assert.equal((await noPainel({ acao: 'bloquear', de: ate, ate }, cookie)).statusCode, 409);
+  // O dia seguinte ao bloqueio continua livre
+  const depois = somarDias(amanha, 3);
+  assert.equal((await noPainel({ acao: 'bloquear', de: depois, ate: depois }, cookie)).statusCode, 201);
+});
+
+test('painel: recusa datas inválidas, passadas ou invertidas', async () => {
+  const cookie = await entrarNoPainel();
+  const ontem = somarDias(hojeIso(), -1);
+  for (const [de, ate] of [[ontem, amanha], [somarDias(amanha, 2), amanha], ['2027-02-30', '2027-03-01'], [amanha, undefined], [amanha, somarDias(amanha, 900)]]) {
+    assert.equal((await noPainel({ acao: 'bloquear', de, ate }, cookie)).statusCode, 400);
+  }
+  assert.equal(estado.inseridos.length, 0);
+});
+
+test('painel: liberar apaga só bloqueios, nunca uma reserva', async () => {
+  const cookie = await entrarNoPainel();
+  await criarPedido();
+  assert.equal((await noPainel({ acao: 'desbloquear', id: 'evt1' }, cookie)).statusCode, 403);
+  assert.ok(estado.salvo);
+
+  await noPainel({ acao: 'bloquear', de: amanha, ate: amanha }, cookie);
+  assert.equal((await noPainel({ acao: 'desbloquear', id: 'evt1' }, cookie)).statusCode, 200);
+  assert.equal(estado.salvo, null);
+  assert.equal((await noPainel({ acao: 'desbloquear', id: 'evt1' }, cookie)).statusCode, 404);
+});
+
+test('painel: Google fora do ar -> 502, sem fingir que a agenda está vazia', async () => {
+  const cookie = await entrarNoPainel();
+  estado.falharGoogle = true;
+  const res = await noPainel(undefined, cookie);
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.corpo.itens, undefined);
 });

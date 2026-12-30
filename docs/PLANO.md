@@ -164,6 +164,19 @@ A mudança aparece no site em alguns minutos. Se houver um valor inválido, o si
 
 ---
 
+## Painel da casa (/admin/)
+Tela privada com os próximos pedidos e reservas, onde quem administra a casa fecha e libera datas.
+1. Na Vercel, defina **`ADMIN_SENHA`** (12 caracteres ou mais; use uma senha gerada) e confira se `RESERVA_SECRET` existe. Faça um novo deploy.
+2. Abra `https://SEU-DOMINIO/admin/` e entre com a senha. O acesso dura 30 dias por aparelho.
+3. Se um celular for perdido, troque `ADMIN_SENHA` e faça um novo deploy: todos os aparelhos são desconectados.
+
+Como funciona:
+- Datas bloqueadas viram um evento 🚫 cinza no Google Agenda. Pedidos novos nelas são recusados na hora; o calendário do site pode levar alguns minutos para mostrar.
+- Eventos criados à mão no Google Agenda também aparecem, mas só podem ser mudados por lá. O mesmo vale para cancelar uma reserva já confirmada.
+- **Limite de tentativas de senha:** o do código conta por instância. No *Firewall* da Vercel, crie também uma regra de *rate limit* para `/api/admin`.
+
+---
+
 ## Sinal pelo WhatsApp (jeito manual, recomendado para começar)
 1. Na Vercel, defina **`CHAVE_PIX`** com a sua chave e faça um novo deploy. Telefone como chave leva `+55` na frente.
 2. Abra o link do e-mail do pedido e use **Pedir o sinal via Pix no WhatsApp**. A mensagem sai no idioma do hóspede, com 50% do total.

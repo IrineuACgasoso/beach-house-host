@@ -27,12 +27,7 @@ export function clienteAgenda() {
   return clienteCache;
 }
 
-/**
- * Lista os eventos que tocam o intervalo [inicioIso, fimIso].
- * Pede ao Google SOMENTE os campos de data/status: nomes e contatos dos hóspedes
- * nunca saem da agenda.
- */
-export async function listarEventos({ inicioIso, fimIso }) {
+async function listar({ inicioIso, fimIso }, campos) {
   const calendar = clienteAgenda();
   const eventos = [];
   let pageToken;
@@ -45,7 +40,7 @@ export async function listarEventos({ inicioIso, fimIso }) {
       singleEvents: true,
       maxResults: 2500,
       pageToken,
-      fields: 'nextPageToken,items(start,end,status,transparency)',
+      fields: `nextPageToken,items(${campos})`,
     });
     eventos.push(...(data.items || []));
     pageToken = data.nextPageToken;
@@ -53,6 +48,18 @@ export async function listarEventos({ inicioIso, fimIso }) {
 
   return eventos;
 }
+
+const CAMPOS_DE_DATA = 'start,end,status,transparency';
+
+/**
+ * Lista os eventos que tocam o intervalo [inicioIso, fimIso].
+ * Pede ao Google SOMENTE os campos de data/status: nomes e contatos dos hóspedes
+ * nunca saem da agenda.
+ */
+export const listarEventos = (intervalo) => listar(intervalo, CAMPOS_DE_DATA);
+
+/** Igual, mas COM os dados dos hóspedes. Só para o painel da casa, depois de conferir a sessão. */
+export const listarAgenda = (intervalo) => listar(intervalo, `id,summary,description,extendedProperties,${CAMPOS_DE_DATA}`);
 
 export async function inserirEvento(evento) {
   const { data } = await clienteAgenda().events.insert({

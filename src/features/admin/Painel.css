@@ -1,0 +1,19 @@
+/* Cores dos dias ocupados no calendário do painel. O resto vem de ../reserva/Calendario.css. */
+.dia-confirmada,
+.custom-calendar-wrapper .react-calendar__tile.dia-confirmada {
+  background-color: #b9d3c3 !important;
+  color: var(--raw-verde-escuro) !important;
+}
+
+.dia-pendente,
+.custom-calendar-wrapper .react-calendar__tile.dia-pendente {
+  background-color: #fde68a !important; /* amber-200 */
+  color: #78350f !important; /* amber-900 */
+}
+
+.dia-bloqueado,
+.custom-calendar-wrapper .react-calendar__tile.dia-bloqueado {
+  background-color: #e2e8f0 !important; /* slate-200 */
+  background-image: repeating-linear-gradient(-45deg, transparent 0 4px, rgb(100 116 139 / 0.3) 4px 5px) !important;
+  color: #475569 !important; /* slate-600 */
+}
